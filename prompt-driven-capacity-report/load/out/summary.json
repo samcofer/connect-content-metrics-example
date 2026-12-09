@@ -1,0 +1,260 @@
+{
+  "generated": "2026-12-09T19:03:46Z",
+  "phase_seconds": 180.0,
+  "targets": [
+    "geo-svc",
+    "lookup-svc",
+    "sandbox-dev",
+    "search-svc"
+  ],
+  "settings": {
+    "think_min": 2.0,
+    "think_max": 8.0,
+    "novel_ratio": 0.4,
+    "devtest_novel_ratio": 0.7,
+    "size_mb": 8,
+    "burst_size": 12,
+    "burst_interval": 20.0,
+    "popular_pool": 40,
+    "seed": 20261209,
+    "run_scenarios": true
+  },
+  "phases": {
+    "idle-0": {},
+    "sessions-1": {
+      "search-svc": {
+        "requests": 37,
+        "ok": 37,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 20,
+        "p50_ms": 25.5,
+        "p95_ms": 106.7,
+        "max_ms": 119.6
+      },
+      "geo-svc": {
+        "requests": 35,
+        "ok": 35,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 13,
+        "p50_ms": 91.7,
+        "p95_ms": 101.7,
+        "max_ms": 109.5
+      },
+      "lookup-svc": {
+        "requests": 36,
+        "ok": 36,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 64.9,
+        "p95_ms": 71.3,
+        "max_ms": 72.8
+      }
+    },
+    "sessions-2": {
+      "search-svc": {
+        "requests": 72,
+        "ok": 72,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 38,
+        "p50_ms": 24.5,
+        "p95_ms": 98.2,
+        "max_ms": 105.8
+      },
+      "geo-svc": {
+        "requests": 79,
+        "ok": 79,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 38,
+        "p50_ms": 90.3,
+        "p95_ms": 97.2,
+        "max_ms": 121.2
+      },
+      "lookup-svc": {
+        "requests": 73,
+        "ok": 73,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 63.7,
+        "p95_ms": 75.7,
+        "max_ms": 114.8
+      }
+    },
+    "sessions-4": {
+      "search-svc": {
+        "requests": 149,
+        "ok": 149,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 84,
+        "p50_ms": 22.7,
+        "p95_ms": 105.4,
+        "max_ms": 162.5
+      },
+      "geo-svc": {
+        "requests": 140,
+        "ok": 140,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 75,
+        "p50_ms": 23.9,
+        "p95_ms": 103.5,
+        "max_ms": 170.5
+      },
+      "lookup-svc": {
+        "requests": 144,
+        "ok": 144,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 64.2,
+        "p95_ms": 81.5,
+        "max_ms": 107.5
+      }
+    },
+    "sessions-8-concurrent-search": {
+      "search-svc": {
+        "requests": 401,
+        "ok": 401,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 237,
+        "p50_ms": 92.0,
+        "p95_ms": 612.6,
+        "max_ms": 896.2
+      },
+      "geo-svc": {
+        "requests": 398,
+        "ok": 398,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 209,
+        "p50_ms": 92.5,
+        "p95_ms": 676.2,
+        "max_ms": 899.3
+      },
+      "lookup-svc": {
+        "requests": 399,
+        "ok": 323,
+        "rejected": 76,
+        "errors": 76,
+        "cache_hits": 0,
+        "p50_ms": 67.1,
+        "p95_ms": 231.6,
+        "max_ms": 875.3
+      }
+    },
+    "page-cache-peak": {
+      "search-svc": {
+        "requests": 70,
+        "ok": 70,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 42,
+        "p50_ms": 89.7,
+        "p95_ms": 355.2,
+        "max_ms": 370.3
+      },
+      "geo-svc": {
+        "requests": 74,
+        "ok": 74,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 41,
+        "p50_ms": 100.2,
+        "p95_ms": 327.1,
+        "max_ms": 463.8
+      },
+      "lookup-svc": {
+        "requests": 69,
+        "ok": 69,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 77.5,
+        "p95_ms": 323.3,
+        "max_ms": 436.0
+      }
+    },
+    "memory-pressure-incident": {
+      "search-svc": {
+        "requests": 77,
+        "ok": 77,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 42,
+        "p50_ms": 24.1,
+        "p95_ms": 105.7,
+        "max_ms": 923.0
+      },
+      "geo-svc": {
+        "requests": 76,
+        "ok": 76,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 33,
+        "p50_ms": 86.5,
+        "p95_ms": 99.4,
+        "max_ms": 290.5
+      },
+      "lookup-svc": {
+        "requests": 66,
+        "ok": 66,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 64.7,
+        "p95_ms": 70.9,
+        "max_ms": 88.4
+      }
+    },
+    "devtest-overlap": {
+      "search-svc": {
+        "requests": 146,
+        "ok": 146,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 87,
+        "p50_ms": 23.4,
+        "p95_ms": 105.4,
+        "max_ms": 170.4
+      },
+      "geo-svc": {
+        "requests": 146,
+        "ok": 146,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 66,
+        "p50_ms": 88.4,
+        "p95_ms": 110.7,
+        "max_ms": 153.4
+      },
+      "lookup-svc": {
+        "requests": 141,
+        "ok": 141,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 0,
+        "p50_ms": 64.6,
+        "p95_ms": 91.1,
+        "max_ms": 108.2
+      },
+      "sandbox-dev": {
+        "requests": 214,
+        "ok": 214,
+        "rejected": 0,
+        "errors": 0,
+        "cache_hits": 47,
+        "p50_ms": 92.0,
+        "p95_ms": 155.5,
+        "max_ms": 230.6
+      }
+    },
+    "cooldown": {}
+  }
+}

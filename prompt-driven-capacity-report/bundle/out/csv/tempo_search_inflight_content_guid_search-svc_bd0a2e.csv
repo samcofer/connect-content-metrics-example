@@ -1,0 +1,14 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:39:00Z,1.0,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:49:00Z,2.387097,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:50:00Z,1.867647,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:51:00Z,1.851485,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:52:00Z,1.043478,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:53:00Z,1.0,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:54:00Z,1.038462,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:55:00Z,1.0,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:56:00Z,1.0,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:57:00Z,1.0,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:58:00Z,1.02,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T18:59:00Z,1.065217,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests
+2026-12-09T19:00:00Z,1.052632,tempo_search_inflight[content_guid=search-svc],search.request search.inflight,tempo,requests

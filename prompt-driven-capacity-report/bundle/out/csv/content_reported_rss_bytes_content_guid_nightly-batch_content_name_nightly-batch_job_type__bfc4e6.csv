@@ -1,0 +1,6 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,29667328.0,"content_reported_rss_bytes[content_guid=nightly-batch,content_name=nightly-batch,job_type=build_jupyter,workload=production]",connect_content_reported_rss_bytes,exporter,bytes
+2026-12-09T18:37:00Z,29671424.0,"content_reported_rss_bytes[content_guid=nightly-batch,content_name=nightly-batch,job_type=build_jupyter,workload=production]",connect_content_reported_rss_bytes,exporter,bytes
+2026-12-09T18:38:00Z,29671424.0,"content_reported_rss_bytes[content_guid=nightly-batch,content_name=nightly-batch,job_type=build_jupyter,workload=production]",connect_content_reported_rss_bytes,exporter,bytes
+2026-12-09T18:52:00Z,29678592.0,"content_reported_rss_bytes[content_guid=nightly-batch,content_name=nightly-batch,job_type=build_jupyter,workload=production]",connect_content_reported_rss_bytes,exporter,bytes
+2026-12-09T18:53:00Z,29663232.0,"content_reported_rss_bytes[content_guid=nightly-batch,content_name=nightly-batch,job_type=build_jupyter,workload=production]",connect_content_reported_rss_bytes,exporter,bytes

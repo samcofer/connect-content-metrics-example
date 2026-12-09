@@ -1,0 +1,76 @@
+{
+  "phases": [
+    {
+      "name": "idle-0",
+      "start": "2026-12-09T18:36:45Z",
+      "end": "2026-12-09T18:39:45Z",
+      "concurrency": 0,
+      "scenario": "baseline",
+      "notes": "No traffic; always-on workers idle (baseline)."
+    },
+    {
+      "name": "sessions-1",
+      "start": "2026-12-09T18:39:45Z",
+      "end": "2026-12-09T18:42:45Z",
+      "concurrency": 1,
+      "scenario": "interactive-sessions",
+      "notes": "1 search session per production svc."
+    },
+    {
+      "name": "sessions-2",
+      "start": "2026-12-09T18:42:45Z",
+      "end": "2026-12-09T18:45:45Z",
+      "concurrency": 2,
+      "scenario": "interactive-sessions",
+      "notes": "2 search sessions per production svc."
+    },
+    {
+      "name": "sessions-4",
+      "start": "2026-12-09T18:45:45Z",
+      "end": "2026-12-09T18:48:45Z",
+      "concurrency": 4,
+      "scenario": "interactive-sessions",
+      "notes": "4 search sessions per production svc."
+    },
+    {
+      "name": "sessions-8-concurrent-search",
+      "start": "2026-12-09T18:48:45Z",
+      "end": "2026-12-09T18:51:45Z",
+      "concurrency": 8,
+      "scenario": "burst-search",
+      "notes": "8 sessions per production svc plus bursts of simultaneous searches (bursts exceed lookup-svc max_conns_per_process=4 -> rejections). Burst: 12 simultaneous /search per production svc every 20s."
+    },
+    {
+      "name": "page-cache-peak",
+      "start": "2026-12-09T18:51:45Z",
+      "end": "2026-12-09T18:54:45Z",
+      "concurrency": 2,
+      "scenario": "page-cache-peak",
+      "notes": "Large file written and re-read on the host: Cached rises while MemAvailable stays high (reclaimable, not pressure). Scenario page_cache_peak.sh still running at phase end; sent SIGTERM (rc=143) after 180s."
+    },
+    {
+      "name": "memory-pressure-incident",
+      "start": "2026-12-09T18:54:45Z",
+      "end": "2026-12-09T18:57:45Z",
+      "concurrency": 2,
+      "scenario": "memory-pressure",
+      "notes": "/hog on search-svc and geo-svc plus a standalone allocator drive MemAvailable below ~8% for ~2 min. Scenario memory_pressure.sh exited rc=0 after 133s."
+    },
+    {
+      "name": "devtest-overlap",
+      "start": "2026-12-09T18:57:45Z",
+      "end": "2026-12-09T19:00:45Z",
+      "concurrency": 4,
+      "scenario": "devtest-overlap",
+      "notes": "4 sessions per production svc while sandbox-dev (workload: dev-test) runs its own sessions with a high novel-query ratio. sandbox-dev sessions: 6 (novel ratio 0.7)."
+    },
+    {
+      "name": "cooldown",
+      "start": "2026-12-09T19:00:45Z",
+      "end": "2026-12-09T19:03:46Z",
+      "concurrency": 0,
+      "scenario": "cooldown",
+      "notes": "No traffic; watch what memory is released and what is retained."
+    }
+  ]
+}

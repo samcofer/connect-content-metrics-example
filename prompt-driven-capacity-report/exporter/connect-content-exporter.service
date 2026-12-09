@@ -1,0 +1,48 @@
+# Posit Connect per-content CPU/memory attribution exporter (Prometheus text on :9464).
+#
+# Install (see README.md): code in /opt/connect-content-exporter, venv in .venv,
+# admin API key in /etc/connect-content-exporter/exporter.env (root:connect-exporter 0640).
+#
+#   sudo install -m 0644 connect-content-exporter.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now connect-content-exporter
+
+[Unit]
+Description=Posit Connect per-content CPU/memory attribution exporter
+Documentation=file:///opt/connect-content-exporter/README.md
+After=network-online.target rstudio-connect.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=connect-exporter
+Group=connect-exporter
+EnvironmentFile=/etc/connect-content-exporter/exporter.env
+WorkingDirectory=/opt/connect-content-exporter
+ExecStart=/opt/connect-content-exporter/.venv/bin/python /opt/connect-content-exporter/content_exporter.py
+Restart=on-failure
+RestartSec=5
+
+# Hardening. The exporter only needs to read /proc/<pid>/stat of OTHER users' processes
+# (world-readable) and /proc/meminfo, plus outbound HTTP to Connect and a listen socket.
+# Do NOT add ProtectProc=invisible or ProcSubset=pid: either one hides the Connect
+# content processes (and /proc/meminfo) from this service and every series goes empty.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

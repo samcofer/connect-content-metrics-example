@@ -96,9 +96,12 @@ won't start.
 - **Semantics:** CPU/memory are gauges; carrying them as span attributes works
   and Datadog can derive span-based metrics from them, but it is a trace-shaped
   workaround for the fact that content metrics can't be exported.
-- **R:** needs `otelsdk` (Rust-backed); on a host without a Rust toolchain or a
-  prebuilt binary it fails to install and R tracing is unavailable. The R example
-  here was not live-verified for that reason.
+- **R:** needs `otelsdk`, which bundles opentelemetry-cpp (C++). Building it from
+  source needs `cmake`, `protobuf-compiler`/`libprotobuf`, `libcurl`, `zlib` and GNU
+  `make` (CRAN SystemRequirements, otelsdk 0.3.0); a binary repository such as
+  Posit Package Manager avoids the build. If it can't install, R tracing is
+  unavailable. The R example here was not live-verified (otelsdk did not install
+  on the vanilla test host).
 
 ## Reproducing
 

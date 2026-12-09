@@ -1,0 +1,5 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:57:00Z,0.722222,tempo_search_request_ms_cache_hit_ratio[content_guid=sandbox-dev],search.request span (latency + cache.hit) cache.hit ratio,tempo,ratio
+2026-12-09T18:58:00Z,0.147059,tempo_search_request_ms_cache_hit_ratio[content_guid=sandbox-dev],search.request span (latency + cache.hit) cache.hit ratio,tempo,ratio
+2026-12-09T18:59:00Z,0.157895,tempo_search_request_ms_cache_hit_ratio[content_guid=sandbox-dev],search.request span (latency + cache.hit) cache.hit ratio,tempo,ratio
+2026-12-09T19:00:00Z,0.230769,tempo_search_request_ms_cache_hit_ratio[content_guid=sandbox-dev],search.request span (latency + cache.hit) cache.hit ratio,tempo,ratio

@@ -1,0 +1,25 @@
+2026-12-09T18:54:46Z before MemTotal=15783MiB MemAvailable=7057MiB (44.7%) Cached=6159MiB
+2026-12-09T18:54:46Z /hog on search-svc: 1500 MiB for 160s
+2026-12-09T18:54:46Z /hog on geo-svc: 1000 MiB for 160s
+2026-12-09T18:54:46Z /hog geo-svc returned: HTTP 200 in 0.707437s (curl rc=0)
+2026-12-09T18:54:47Z /hog search-svc returned: HTTP 200 in 1.057318s (curl rc=0)
+2026-12-09T18:54:56Z after-hog MemTotal=15783MiB MemAvailable=4456MiB (28.2%) Cached=1225MiB
+2026-12-09T18:54:56Z allocator: target MemAvailable 6%, floor 3%, hold 120s
+allocator: reached target, holding 3456 MiB (MemAvailable 6.5%)
+allocator: held 3456 MiB, MemAvailable 1024 MiB (6.5%)
+allocator: held 3456 MiB, MemAvailable 1005 MiB (6.4%)
+allocator: held 3456 MiB, MemAvailable 993 MiB (6.3%)
+allocator: held 3456 MiB, MemAvailable 945 MiB (6.0%)
+allocator: held 3456 MiB, MemAvailable 907 MiB (5.8%)
+allocator: held 3456 MiB, MemAvailable 889 MiB (5.6%)
+allocator: held 3456 MiB, MemAvailable 880 MiB (5.6%)
+allocator: held 3456 MiB, MemAvailable 861 MiB (5.5%)
+allocator: held 3456 MiB, MemAvailable 836 MiB (5.3%)
+allocator: held 3456 MiB, MemAvailable 786 MiB (5.0%)
+allocator: held 3456 MiB, MemAvailable 940 MiB (6.0%)
+allocator: held 3456 MiB, MemAvailable 923 MiB (5.9%)
+allocator: released
+2026-12-09T18:56:58Z after-release MemTotal=15783MiB MemAvailable=4335MiB (27.5%) Cached=743MiB
+2026-12-09T18:56:58Z waiting for /hog requests to return
+2026-12-09T18:56:58Z done
+2026-12-09T18:56:58Z after-cleanup MemTotal=15783MiB MemAvailable=4335MiB (27.5%) Cached=743MiB

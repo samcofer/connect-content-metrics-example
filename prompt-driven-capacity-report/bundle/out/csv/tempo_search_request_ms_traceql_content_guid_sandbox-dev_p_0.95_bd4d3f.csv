@@ -1,0 +1,6 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,0.536871,"tempo_search_request_ms_traceql[content_guid=sandbox-dev,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:58:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=sandbox-dev,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:59:00Z,0.124774,"tempo_search_request_ms_traceql[content_guid=sandbox-dev,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T19:00:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=sandbox-dev,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T19:01:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=sandbox-dev,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds

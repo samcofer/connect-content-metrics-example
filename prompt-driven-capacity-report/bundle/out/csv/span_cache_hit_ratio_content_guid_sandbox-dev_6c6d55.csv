@@ -1,0 +1,7 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:58:00Z,0.50786,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio
+2026-12-09T18:59:00Z,0.208413,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio
+2026-12-09T19:00:00Z,0.18259,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio
+2026-12-09T19:01:00Z,0.197133,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio
+2026-12-09T19:02:00Z,0.198243,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio
+2026-12-09T19:03:00Z,0.17589,span_cache_hit_ratio[content_guid=sandbox-dev],cache.hit ratio (signal_to_metrics cache.requests),prometheus,ratio

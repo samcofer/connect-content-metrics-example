@@ -1,0 +1,167 @@
+# OpenTelemetry Collector (otelcol-contrib) for the telemetry lab, standing in
+# for the Datadog Agent. Connect's [OTLPEndpoint] sends OTLP/HTTP here.
+#
+#   metrics -> Prometheus OTLP receiver
+#   traces  -> Tempo (and -> spanmetrics + signal_to_metrics -> Prometheus)
+#   logs    -> Loki OTLP endpoint
+#
+# NOTE: service.telemetry.metrics.level is none. The collector's own telemetry
+# defaults to a Prometheus endpoint on :8888, which collides with Connect's
+# embedded collector and keeps Connect from starting.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+      grpc:
+        endpoint: 127.0.0.1:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 768
+    spike_limit_mib: 192
+  batch: {}
+  # content.guid / job.key arrive as RESOURCE attributes on content spans
+  # (content.name does not: ContentNameEnrichmentEnabled covers metrics and
+  # logs only, so that statement is a no-op unless the content sets it).
+  # Copy them onto each span so the connectors below can use
+  # them as metric labels (signal_to_metrics `attributes` only reads span
+  # attributes, and Prometheus only promotes a few resource attributes).
+  transform/content-attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(span.attributes["content.guid"], resource.attributes["content.guid"]) where resource.attributes["content.guid"] != nil and span.attributes["content.guid"] == nil
+          - set(span.attributes["content.name"], resource.attributes["content.name"]) where resource.attributes["content.name"] != nil and span.attributes["content.name"] == nil
+          - set(span.attributes["job.key"], resource.attributes["job.key"]) where resource.attributes["job.key"] != nil and span.attributes["job.key"] == nil
+  # Prometheus' OTLP receiver accepts cumulative only; signal_to_metrics sums
+  # are delta.
+  delta_to_cumulative: {}
+
+connectors:
+  # Request rate / latency per span name and content item.
+  # -> traces_span_metrics_calls_total, traces_span_metrics_duration_milliseconds_*
+  span_metrics:
+    histogram:
+      unit: ms
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s]
+    dimensions:
+      - name: content.guid
+      - name: content.name
+      - name: cache.hit
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 15s
+
+  # Numeric span attributes -> metrics, labeled by content.guid (+ job.key =
+  # one content process) and the promoted resource attributes.
+  signal_to_metrics:
+    error_mode: ignore
+    spans:
+      - name: content.memory.rss
+        description: Content process resident set size (content.resource.sample spans)
+        unit: By
+        conditions:
+          - span.attributes["content.memory.rss_bytes"] != nil
+        include_resource_attributes: &res
+          - key: service.name
+          - key: service.namespace
+          - key: host.name
+        attributes: &content
+          - key: content.guid
+          - key: content.name
+            optional: true
+          - key: job.key
+            optional: true
+        gauge:
+          value: Double(span.attributes["content.memory.rss_bytes"])
+      - name: content.cpu.user
+        description: Content process cumulative user CPU seconds
+        unit: s
+        conditions:
+          - span.attributes["content.cpu.user_seconds"] != nil
+        include_resource_attributes: *res
+        attributes: *content
+        gauge:
+          value: Double(span.attributes["content.cpu.user_seconds"])
+      - name: content.cpu.system
+        description: Content process cumulative system CPU seconds
+        unit: s
+        conditions:
+          - span.attributes["content.cpu.system_seconds"] != nil
+        include_resource_attributes: *res
+        attributes: *content
+        gauge:
+          value: Double(span.attributes["content.cpu.system_seconds"])
+      - name: cache.size
+        description: Content cache size in bytes
+        unit: By
+        conditions:
+          - span.attributes["cache.size_bytes"] != nil
+        include_resource_attributes: *res
+        attributes: *content
+        gauge:
+          value: Double(span.attributes["cache.size_bytes"])
+      - name: cache.requests
+        description: Requests carrying a cache.hit attribute, by hit/miss
+        conditions:
+          - span.attributes["cache.hit"] != nil
+        include_resource_attributes: *res
+        attributes:
+          - key: content.guid
+          - key: content.name
+            optional: true
+          - key: cache.hit
+        sum:
+          value: "1"
+          monotonic: true
+      - name: search.duration
+        description: search.duration_ms span attribute
+        unit: ms
+        conditions:
+          - span.attributes["search.duration_ms"] != nil
+        include_resource_attributes: *res
+        attributes:
+          - key: content.guid
+          - key: content.name
+            optional: true
+        histogram:
+          buckets: [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]
+          value: Double(span.attributes["search.duration_ms"])
+
+exporters:
+  otlp_http/prometheus:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+  otlp_grpc/tempo:
+    endpoint: 127.0.0.1:4417
+    tls:
+      insecure: true
+  otlp_http/loki:
+    endpoint: http://127.0.0.1:3100/otlp
+
+service:
+  telemetry:
+    metrics:
+      level: none
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/content-attrs, batch]
+      exporters: [otlp_grpc/tempo, span_metrics, signal_to_metrics]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, delta_to_cumulative, batch]
+      exporters: [otlp_http/prometheus]
+    metrics/derived:
+      receivers: [span_metrics, signal_to_metrics]
+      processors: [delta_to_cumulative, batch]
+      exporters: [otlp_http/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/loki]

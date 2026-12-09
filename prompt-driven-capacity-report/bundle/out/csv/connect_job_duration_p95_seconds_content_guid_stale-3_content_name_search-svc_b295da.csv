@@ -1,0 +1,13 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:37:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:38:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:39:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:40:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:41:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:42:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:43:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:44:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:45:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:46:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds
+2026-12-09T18:47:00Z,288.0,"connect_job_duration_p95_seconds[content_guid=stale-3,content_name=search-svc]",job.duration,prometheus,seconds

@@ -1,0 +1,8 @@
+# bundle/out/ and load/out/ are committed only after bundle/scrub_ids.py has replaced the lab's
+# content GUIDs and job keys with labels. The per-request log stays local.
+load/out/requests.csv
+# The repo-wide *.log rule would hide the scenario logs.
+!load/out/scenario-*.log
+# Local test and interpreter caches
+.pytest_cache/
+__pycache__/

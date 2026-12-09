@@ -1,0 +1,24 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:40:00Z,0.016777,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:41:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:42:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:43:00Z,0.134218,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:44:00Z,0.118765,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:45:00Z,0.112863,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:46:00Z,0.121564,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:47:00Z,0.106529,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:48:00Z,0.120642,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:49:00Z,0.379625,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:50:00Z,0.354203,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:51:00Z,0.251287,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:52:00Z,0.426115,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:53:00Z,0.467373,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:54:00Z,0.116843,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:55:00Z,0.121564,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:56:00Z,0.115692,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:57:00Z,0.120642,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:58:00Z,0.121564,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T18:59:00Z,0.119574,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T19:00:00Z,0.123901,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds
+2026-12-09T19:01:00Z,0.125644,"tempo_search_request_ms_traceql[content_guid=geo-svc,p=0.95]",search.request span (latency + cache.hit) (TraceQL metrics),tempo,seconds

@@ -1,0 +1,343 @@
+# Declarative metric list for export_bundle.py.
+#
+# Each Prometheus entry:
+#   id          stable series id prefix (multi-series results get "[label=value,...]" appended)
+#   metric      logical metric name cited by reports (the OTel / node_exporter name)
+#   source      prometheus | exporter   (exporter = the attribution exporter, scraped by Prometheus)
+#   unit        unit of the query RESULT (not of the raw metric)
+#   candidates  names to look for in /api/v1/label/__name__/values, first hit wins.
+#               "re:<regex>" matches by regex. A dict {name, unit} overrides the unit for that
+#               candidate. A mapping of var -> list binds several names ($var each).
+#   query       PromQL template. Placeholders:
+#                 $metric   resolved candidate name
+#                 $node     node_exporter selector (defaults.node_selector or --node-selector)
+#                 $connect  Connect selector (defaults.connect_selector or --connect-selector)
+#                 $win      rate window for scraped metrics (defaults.win)
+#                 $win_otel rate window for OTLP-pushed metrics (defaults.win_otel)
+#                 $win_long window for sparse counters such as job completions (defaults.win_long)
+#   uses_connect_selector  if true and the selected query returns nothing, the query is re-run
+#               with defaults.connect_selector_fallback and the series is flagged.
+#
+# Connect OTel metric names after Prometheus 3 OTLP translation (UnderscoreEscapingWithSuffixes):
+# dots -> underscores, unit suffix appended, "_total" on monotonic sums, "_ratio" on unit "1".
+# Example observed on Connect 2026.11.1: worker.pool.utilization -> worker_pool_utilization_ratio,
+# job.duration -> job_duration_seconds_bucket, requests.rejected -> requests_rejected_total.
+# The same OTel metrics are also exposed on Connect's own Prometheus listener (:3232) with
+# otel_scope_name labels; connect_selector picks the OTLP copy so values are not double counted.
+
+defaults:
+  step: 15s
+  downsample: 1min
+  win: 1m          # node_exporter/exporter scrape is 15 s in the lab
+  win_retry: 4m    # used automatically when a $win query is empty (sparse scrape)
+  win_otel: 5m
+  win_long: 15m
+  node_selector: ''
+  connect_selector: 'service_name="posit-connect"'
+  connect_selector_fallback: ''
+
+prometheus:
+  # ---------------------------------------------------------------- host memory (node_exporter)
+  - {id: host_mem_total_bytes, metric: node_memory_MemTotal_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_MemTotal_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_available_bytes, metric: node_memory_MemAvailable_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_MemAvailable_bytes], query: 'sum($metric{$node})'}
+  - id: host_mem_used_bytes
+    metric: node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes
+    source: prometheus
+    unit: bytes
+    candidates: {total: [node_memory_MemTotal_bytes], avail: [node_memory_MemAvailable_bytes]}
+    query: 'sum($total{$node}) - sum($avail{$node})'
+  - id: host_mem_available_ratio
+    metric: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+    source: prometheus
+    unit: ratio
+    candidates: {total: [node_memory_MemTotal_bytes], avail: [node_memory_MemAvailable_bytes]}
+    query: 'sum($avail{$node}) / sum($total{$node})'
+  - {id: host_mem_cached_bytes, metric: node_memory_Cached_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_Cached_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_buffers_bytes, metric: node_memory_Buffers_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_Buffers_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_sreclaimable_bytes, metric: node_memory_SReclaimable_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_SReclaimable_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_sunreclaim_bytes, metric: node_memory_SUnreclaim_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_SUnreclaim_bytes], query: 'sum($metric{$node})'}
+  # Added by the contract check: reports 03/04 need these.
+  - {id: host_mem_free_bytes, metric: node_memory_MemFree_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_MemFree_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_active_file_bytes, metric: node_memory_Active_file_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_Active_file_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_inactive_file_bytes, metric: node_memory_Inactive_file_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_Inactive_file_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_anon_bytes, metric: node_memory_AnonPages_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_AnonPages_bytes], query: 'sum($metric{$node})'}
+  - {id: host_mem_shmem_bytes, metric: node_memory_Shmem_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_Shmem_bytes], query: 'sum($metric{$node})'}
+  - {id: host_swap_total_bytes, metric: node_memory_SwapTotal_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_SwapTotal_bytes], query: 'sum($metric{$node})'}
+  - {id: host_swap_free_bytes, metric: node_memory_SwapFree_bytes, source: prometheus, unit: bytes,
+     candidates: [node_memory_SwapFree_bytes], query: 'sum($metric{$node})'}
+  - id: host_swap_used_bytes
+    metric: node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes
+    source: prometheus
+    unit: bytes
+    candidates: {total: [node_memory_SwapTotal_bytes], free: [node_memory_SwapFree_bytes]}
+    query: 'sum($total{$node}) - sum($free{$node})'
+  - {id: host_swap_in_pages_per_s, metric: 'rate(node_vmstat_pswpin)', source: prometheus, unit: pages_per_second,
+     candidates: [node_vmstat_pswpin], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_swap_out_pages_per_s, metric: 'rate(node_vmstat_pswpout)', source: prometheus, unit: pages_per_second,
+     candidates: [node_vmstat_pswpout], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_oom_kills_total, metric: node_vmstat_oom_kill, source: prometheus, unit: count,
+     candidates: [node_vmstat_oom_kill], query: 'sum($metric{$node})'}
+  - {id: host_oom_kills_increase, metric: 'increase(node_vmstat_oom_kill)', source: prometheus, unit: count,
+     candidates: [node_vmstat_oom_kill], query: 'sum(increase($metric{$node}[$win_long]))'}
+  - {id: host_major_faults_per_s, metric: 'rate(node_vmstat_pgmajfault)', source: prometheus, unit: per_second,
+     candidates: [node_vmstat_pgmajfault], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_mem_psi_waiting_ratio, metric: 'rate(node_pressure_memory_waiting_seconds_total)', source: prometheus, unit: ratio,
+     candidates: [node_pressure_memory_waiting_seconds_total], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_mem_psi_stalled_ratio, metric: 'rate(node_pressure_memory_stalled_seconds_total)', source: prometheus, unit: ratio,
+     candidates: [node_pressure_memory_stalled_seconds_total], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_cpu_psi_waiting_ratio, metric: 'rate(node_pressure_cpu_waiting_seconds_total)', source: prometheus, unit: ratio,
+     candidates: [node_pressure_cpu_waiting_seconds_total], query: 'sum(rate($metric{$node}[$win]))'}
+
+  # ---------------------------------------------------------------- host CPU (node_exporter)
+  - {id: host_cpu_count, metric: node_cpu_seconds_total, source: prometheus, unit: cores,
+     candidates: [node_cpu_seconds_total], query: 'count(count by (instance, cpu) ($metric{$node}))'}
+  - {id: host_cpu_utilization_ratio, metric: '1 - rate(node_cpu_seconds_total{mode="idle"})', source: prometheus, unit: ratio,
+     candidates: [node_cpu_seconds_total], query: '1 - avg(rate($metric{mode="idle",$node}[$win]))'}
+  - {id: host_cpu_cores_by_mode, metric: 'rate(node_cpu_seconds_total) by mode', source: prometheus, unit: cores,
+     candidates: [node_cpu_seconds_total], query: 'sum by (mode) (rate($metric{mode!="idle",$node}[$win]))'}
+  - {id: host_load1, metric: node_load1, source: prometheus, unit: load, candidates: [node_load1], query: 'sum($metric{$node})'}
+  - {id: host_load5, metric: node_load5, source: prometheus, unit: load, candidates: [node_load5], query: 'sum($metric{$node})'}
+
+  # ---------------------------------------------------------------- host disk + network (node_exporter)
+  - {id: host_disk_read_bytes_per_s, metric: 'rate(node_disk_read_bytes_total)', source: prometheus, unit: bytes_per_second,
+     candidates: [node_disk_read_bytes_total], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_disk_written_bytes_per_s, metric: 'rate(node_disk_written_bytes_total)', source: prometheus, unit: bytes_per_second,
+     candidates: [node_disk_written_bytes_total], query: 'sum(rate($metric{$node}[$win]))'}
+  - {id: host_disk_io_busy_ratio, metric: 'rate(node_disk_io_time_seconds_total) (busiest device)', source: prometheus, unit: ratio,
+     candidates: [node_disk_io_time_seconds_total], query: 'max(rate($metric{$node}[$win]))'}
+  - {id: host_net_rx_bytes_per_s, metric: 'rate(node_network_receive_bytes_total)', source: prometheus, unit: bytes_per_second,
+     candidates: [node_network_receive_bytes_total], query: 'sum(rate($metric{device!="lo",$node}[$win]))'}
+  - {id: host_net_tx_bytes_per_s, metric: 'rate(node_network_transmit_bytes_total)', source: prometheus, unit: bytes_per_second,
+     candidates: [node_network_transmit_bytes_total], query: 'sum(rate($metric{device!="lo",$node}[$win]))'}
+
+  # ---------------------------------------------------------------- attribution exporter (:9464, scraped)
+  - {id: content_rss_bytes, metric: connect_content_rss_bytes, source: exporter, unit: bytes,
+     candidates: [connect_content_rss_bytes],
+     query: 'max by (content_guid, content_name, job_type, workload) ($metric)'}
+  - {id: content_cpu_cores, metric: connect_content_cpu_cores, source: exporter, unit: cores,
+     candidates: [connect_content_cpu_cores],
+     query: 'max by (content_guid, content_name, job_type, workload) ($metric)'}
+  - {id: content_processes, metric: connect_content_processes, source: exporter, unit: count,
+     candidates: [connect_content_processes],
+     query: 'max by (content_guid, content_name, job_type, workload) ($metric)'}
+  - {id: content_reported_rss_bytes, metric: connect_content_reported_rss_bytes, source: exporter, unit: bytes,
+     candidates: [connect_content_reported_rss_bytes],
+     query: 'max by (content_guid, content_name, job_type, workload) ($metric)'}
+  - {id: content_reported_cpu, metric: connect_content_reported_cpu, source: exporter, unit: cores,
+     candidates: [connect_content_reported_cpu],
+     query: 'max by (content_guid, content_name, job_type, workload) ($metric)'}
+  - {id: content_unattributed_rss_bytes, metric: connect_content_unattributed_rss_bytes, source: exporter, unit: bytes,
+     candidates: [connect_content_unattributed_rss_bytes], query: 'max($metric)'}
+  - {id: content_rss_bytes_by_workload, metric: 'sum(connect_content_rss_bytes) by workload', source: exporter, unit: bytes,
+     candidates: [connect_content_rss_bytes], query: 'sum by (workload) (max by (content_guid, workload) ($metric))'}
+
+  # ---------------------------------------------------------------- Connect server OTel metrics
+  - {id: connect_worker_pool_utilization, metric: worker.pool.utilization, source: prometheus, unit: ratio,
+     uses_connect_selector: true,
+     candidates: [worker_pool_utilization_ratio, worker_pool_utilization, 're:^worker_pool_utilization.*'],
+     query: 'max by (application_type) ($metric{$connect})'}
+  - {id: connect_worker_pool_busy, metric: worker.pool.busy, source: prometheus, unit: workers,
+     uses_connect_selector: true,
+     candidates: [worker_pool_busy, 're:^worker_pool_busy.*'],
+     query: 'max by (application_type) ($metric{$connect})'}
+  - {id: connect_worker_pool_size, metric: worker.pool.size, source: prometheus, unit: workers,
+     uses_connect_selector: true,
+     candidates: [worker_pool_size, 're:^worker_pool_size.*'],
+     query: 'max by (application_type) ($metric{$connect})'}
+  - {id: connect_requests_rejected_increase, metric: requests.rejected, source: prometheus, unit: count,
+     uses_connect_selector: true,
+     candidates: [requests_rejected_total, requests_rejected, 're:^requests_rejected.*'],
+     query: 'sum by (rejection_reason, rejection_type) (increase($metric{$connect}[$win_otel]))'}
+  # The counter carries rejections from before the run (39 on the lab), so the raw value is not the
+  # run's count. This is the cumulative count since the window start (@ start() = range-query
+  # start): stats.last is the run total. "or" keeps label sets first created during the window.
+  - {id: connect_requests_rejected_since_window_start, metric: requests.rejected, source: prometheus, unit: count,
+     uses_connect_selector: true,
+     candidates: [requests_rejected_total, requests_rejected, 're:^requests_rejected.*'],
+     query: '(sum by (rejection_reason, rejection_type) ($metric{$connect}) - sum by (rejection_reason, rejection_type) ($metric{$connect} @ start())) or sum by (rejection_reason, rejection_type) ($metric{$connect})'}
+  - {id: connect_queue_items_size, metric: queue.items.size, source: prometheus, unit: items,
+     uses_connect_selector: true,
+     candidates: [queue_items_size, 're:^queue_items_size.*', connect_jobs_queue_total_jobs_in_queue],
+     query: 'max by (queue_name) ($metric{$connect})'}
+  - {id: connect_queue_items_age_seconds, metric: queue.items.age, source: prometheus, unit: seconds,
+     uses_connect_selector: true,
+     candidates: [queue_items_age_seconds, queue_items_age, connect_jobs_queue_oldest_job_age_seconds],
+     query: 'max by (queue_name) ($metric{$connect})'}
+  - {id: connect_job_duration_p95_seconds, metric: job.duration, source: prometheus, unit: seconds,
+     uses_connect_selector: true,
+     candidates: [job_duration_seconds_bucket, job_duration_bucket, 're:^job_duration.*_bucket$'],
+     query: 'histogram_quantile(0.95, sum by (le, content_guid, content_name) (rate($metric{$connect}[$win_long])))'}
+  - {id: connect_job_completions, metric: job.completion, source: prometheus, unit: count,
+     uses_connect_selector: true,
+     candidates: [job_completion_total, job_completion, 're:^job_completion.*'],
+     query: 'sum by (content_guid, content_name, job_status, job_exit_code) (increase($metric{$connect}[$win_long]))'}
+  - {id: connect_users_active, metric: users.active, source: prometheus, unit: users,
+     uses_connect_selector: true,
+     candidates: [users_active, 're:^users_active.*'],
+     query: 'max by (window, role) ($metric{$connect})'}
+  - {id: connect_process_count, metric: process.count, source: prometheus, unit: processes,
+     uses_connect_selector: true,
+     candidates: [process_count, 're:^process_count$'],
+     query: 'max by (process_tag) ($metric{$connect})'}
+  - {id: connect_http_request_p95_seconds, metric: http.server.request.duration, source: prometheus, unit: seconds,
+     uses_connect_selector: true,
+     candidates: [http_server_request_duration_seconds_bucket, 're:^http_server_request_duration.*_bucket$'],
+     query: 'histogram_quantile(0.95, sum by (le) (rate($metric{$connect}[$win_otel])))'}
+  - {id: connect_http_requests_per_s, metric: http.server.request.duration (count), source: prometheus, unit: per_second,
+     uses_connect_selector: true,
+     candidates: [http_server_request_duration_seconds_count, 're:^http_server_request_duration.*_count$'],
+     query: 'sum by (http_response_status_code) (rate($metric{$connect}[$win_otel]))'}
+  - {id: connect_db_sql_latency_p95_ms, metric: db.sql.latency, source: prometheus, unit: ms,
+     uses_connect_selector: true,
+     candidates: [db_sql_latency_milliseconds_bucket, db_sql_latency_bucket, 're:^db_sql_latency.*_bucket$'],
+     query: 'histogram_quantile(0.95, sum by (le, method) (rate($metric{$connect}[$win_otel])))'}
+  - {id: connect_db_sql_connections_open, metric: db.sql.connection.open, source: prometheus, unit: connections,
+     uses_connect_selector: true,
+     candidates: [db_sql_connection_open, 're:^db_sql_connection_open.*'],
+     query: 'max by (status) ($metric{$connect})'}
+  # Legacy gauge on Connect's own :3232 listener (no service_name label, so no $connect selector).
+  - {id: connect_http_inflight_requests, metric: connect_http_request_inflight_gauge, source: prometheus, unit: requests,
+     candidates: [connect_http_request_inflight_gauge], query: 'max($metric)'}
+
+  # ---------------------------------------------------------------- span-derived (collector connectors)
+  # spanmetrics connector (otelcol-contrib): traces_span_metrics_*; Tempo metrics-generator: traces_spanmetrics_*.
+  - id: span_search_request_p95_ms
+    metric: search.request span duration (spanmetrics)
+    source: prometheus
+    unit: ms
+    candidates:
+      - traces_span_metrics_duration_milliseconds_bucket
+      - {name: traces_spanmetrics_latency_bucket, unit: seconds}
+    query: 'histogram_quantile(0.95, sum by (le, content_guid, content_name) (rate($metric{span_name="search.request"}[$win_otel])))'
+  - id: span_search_request_per_s
+    metric: search.request span calls (spanmetrics)
+    source: prometheus
+    unit: per_second
+    candidates: [traces_span_metrics_calls_total, traces_spanmetrics_calls_total]
+    query: 'sum by (content_guid, content_name) (rate($metric{span_name="search.request"}[$win_otel]))'
+  - id: span_cache_hit_ratio
+    metric: cache.hit ratio (signal_to_metrics cache.requests)
+    source: prometheus
+    unit: ratio
+    candidates: [cache_requests_total, cache_requests, 're:^cache_requests.*']
+    query: 'sum by (content_guid, content_name) (rate($metric{cache_hit="true"}[$win_otel])) / sum by (content_guid, content_name) (rate($metric[$win_otel]))'
+  - id: span_cache_hit_ratio_spanmetrics
+    metric: cache.hit ratio (spanmetrics cache_hit dimension)
+    source: prometheus
+    unit: ratio
+    candidates: [traces_span_metrics_calls_total]
+    query: 'sum by (content_guid, content_name) (rate($metric{span_name="search.request",cache_hit="true"}[$win_otel])) / sum by (content_guid, content_name) (rate($metric{span_name="search.request"}[$win_otel]))'
+  - id: span_cache_size_bytes
+    metric: cache.size_bytes (span attribute)
+    source: prometheus
+    unit: bytes
+    candidates: [cache_size_bytes, cache_size, 're:^cache_size.*']
+    query: 'max by (content_guid, content_name) ($metric)'
+  - id: span_content_rss_bytes
+    metric: content.memory.rss_bytes (span attribute)
+    source: prometheus
+    unit: bytes
+    candidates: [content_memory_rss_bytes, content_memory_rss, 're:^content_memory_rss.*']
+    query: 'max by (content_guid, content_name) ($metric)'
+  - id: span_content_cpu_user_cores
+    metric: content.cpu.user_seconds (span attribute, rate)
+    source: prometheus
+    unit: cores
+    candidates: [content_cpu_user_seconds, content_cpu_user, 're:^content_cpu_user.*']
+    query: 'sum by (content_guid, content_name) (rate($metric[$win_otel]))'
+  - id: span_content_cpu_system_cores
+    metric: content.cpu.system_seconds (span attribute, rate)
+    source: prometheus
+    unit: cores
+    candidates: [content_cpu_system_seconds, content_cpu_system, 're:^content_cpu_system.*']
+    query: 'sum by (content_guid, content_name) (rate($metric[$win_otel]))'
+  - id: span_search_duration_p95_ms
+    metric: search.duration_ms (span attribute histogram)
+    source: prometheus
+    unit: ms
+    candidates: [search_duration_milliseconds_bucket, search_duration_bucket, 're:^search_duration.*_bucket$']
+    query: 'histogram_quantile(0.95, sum by (le, content_guid, content_name) (rate($metric[$win_otel])))'
+  # Hit vs miss (report 08) and the per-request side write (reports 11/13), from spanmetrics.
+  - id: span_search_request_p50_ms_by_cache_hit
+    metric: search.request span duration p50 by cache.hit (spanmetrics)
+    source: prometheus
+    unit: ms
+    candidates: [traces_span_metrics_duration_milliseconds_bucket]
+    query: 'histogram_quantile(0.50, sum by (le, content_guid, content_name, cache_hit) (rate($metric{span_name="search.request"}[$win_otel])))'
+  - id: span_search_request_p95_ms_by_cache_hit
+    metric: search.request span duration p95 by cache.hit (spanmetrics)
+    source: prometheus
+    unit: ms
+    candidates: [traces_span_metrics_duration_milliseconds_bucket]
+    query: 'histogram_quantile(0.95, sum by (le, content_guid, content_name, cache_hit) (rate($metric{span_name="search.request"}[$win_otel])))'
+  - id: span_telemetry_write_p95_ms
+    metric: telemetry.write span duration p95 (spanmetrics)
+    source: prometheus
+    unit: ms
+    candidates:
+      - traces_span_metrics_duration_milliseconds_bucket
+      - {name: traces_spanmetrics_latency_bucket, unit: seconds}
+    query: 'histogram_quantile(0.95, sum by (le, content_guid, content_name) (rate($metric{span_name="telemetry.write"}[$win_otel])))'
+  - id: span_telemetry_write_per_s
+    metric: telemetry.write span calls (spanmetrics)
+    source: prometheus
+    unit: per_second
+    candidates: [traces_span_metrics_calls_total, traces_spanmetrics_calls_total]
+    query: 'sum by (content_guid, content_name) (rate($metric{span_name="telemetry.write"}[$win_otel]))'
+
+# Tempo span aggregates. Each entry runs a TraceQL search (/api/search, sampled, client-side
+# aggregation per content.guid) and optionally TraceQL metrics (/api/metrics/query_range, needs the
+# local-blocks metrics-generator processor; windows <= 3h).
+tempo:
+  - id: tempo_worker_startup_ms
+    metric: worker.process.startup span duration (cold start)
+    unit: ms
+    traceql: '{name="worker.process.startup"} | select(span.content.guid, resource.content.guid, span.runtime.type, span.job.key)'
+    value: duration
+    metrics_query: '{name="worker.process.startup"} | quantile_over_time(duration, .5, .95) by (span.content.guid)'
+  - id: tempo_worker_lifecycle
+    metric: worker.lifecycle spans (worker process exits/restarts)
+    unit: ms
+    traceql: '{name="worker.lifecycle"} | select(span.content.guid, resource.content.guid, span.worker.id)'
+    value: duration
+    metrics_query: '{name="worker.lifecycle"} | count_over_time() by (span.content.guid)'
+  - id: tempo_search_request_ms
+    metric: search.request span (latency + cache.hit)
+    unit: ms
+    traceql: '{name="search.request"} | select(span.search.duration_ms, span.cache.hit, span.cache.size_bytes, resource.content.guid, span.content.guid)'
+    value: span.search.duration_ms
+    hit_attr: span.cache.hit
+    metrics_query: '{name="search.request"} | quantile_over_time(duration, .5, .95) by (resource.content.guid)'
+  - id: tempo_resource_sample_rss_bytes
+    metric: content.resource.sample content.memory.rss_bytes
+    unit: bytes
+    traceql: '{name="content.resource.sample"} | select(span.content.memory.rss_bytes, resource.content.guid, span.content.guid)'
+    value: span.content.memory.rss_bytes
+  # Added by the contract check: span attributes reports 08/10/11/13 cite that no other entry carries.
+  - id: tempo_resource_sample_cache_entries
+    metric: content.resource.sample cache.entries
+    unit: entries
+    traceql: '{name="content.resource.sample"} | select(span.cache.entries, resource.content.guid, span.content.guid)'
+    value: span.cache.entries
+  - id: tempo_search_inflight
+    metric: search.request search.inflight
+    unit: requests
+    traceql: '{name="search.request"} | select(span.search.inflight, resource.content.guid, span.content.guid)'
+    value: span.search.inflight
+  - id: tempo_telemetry_write_ms
+    metric: telemetry.write telemetry.write.duration_ms
+    unit: ms
+    traceql: '{name="telemetry.write"} | select(span.telemetry.write.duration_ms, span.telemetry.rows, resource.content.guid, span.content.guid)'
+    value: span.telemetry.write.duration_ms
