@@ -418,13 +418,15 @@ def row_jobs() -> list:
         timeseries("Job completions by status / exit code",
                    refs((f'sum by ({n}, {st}, {ec}) (increase({M["job_completion"]}{{{jsel}}}[$job_window]))',
                          "{{" + n + "}} {{" + st + "}} exit={{" + ec + "}}")),
-                   "Completed jobs per content, status and exit code. Exit 137 = 128 + SIGKILL, the signature of an "
-                   "OOM kill. " + dd("job.completion (OTLP sum -> count) by content.name, job.status, job.exit_code."),
+                   "Completed jobs per content, status and exit code. Exit 137 = 128 + SIGKILL: the OOM killer or an explicit "
+                   "kill (e.g. a job kill order). Interactive content stopped normally can also exit 130/137/143; Connect "
+                   "records those as success. Confirm OOM with the OOM kills panel. " + dd("job.completion (OTLP sum -> count) by content.name, job.status, job.exit_code."),
                    bars=True, w=12, h=8),
-        stat("OOM-killed jobs (exit 137) in range",
-             f'sum(increase({M["job_completion"]}{{{jsel},{ec}="137"}}[$__range])) or vector(0)',
-             "Jobs that ended with exit code 137 during the selected time range. "
-             + dd("sum:job.completion{job.exit_code:137}.as_count()."),
+        stat("Jobs killed by SIGKILL (failed, exit 137) in range",
+             f'sum(increase({M["job_completion"]}{{{jsel},{st}="failure",{ec}="137"}}[$__range])) or vector(0)',
+             "Jobs that failed with exit code 137 (SIGKILL) in the selected range: the OOM killer or an explicit kill "
+             "such as a job kill order. Not proof of OOM on its own; confirm with the OOM kills panel. "
+             + dd("sum:job.completion{job.exit_code:137,job.status:failure}.as_count(); confirm with oom_kill.oom_process.count."),
              unit="short", thresholds=[{"color": "green", "value": None}, {"color": "red", "value": 1}], w=6, h=7),
         table("Job outcomes in range (non-zero exits first)",
               [target(f'sort_desc(sum by ({n}, {st}, {ec}) (increase({M["job_completion"]}{{{jsel}}}[$__range])))',
