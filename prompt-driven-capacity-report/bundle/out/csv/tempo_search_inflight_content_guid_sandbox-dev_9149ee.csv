@@ -1,0 +1,5 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:57:00Z,1.0,tempo_search_inflight[content_guid=sandbox-dev],search.request search.inflight,tempo,requests
+2026-12-09T18:58:00Z,1.088235,tempo_search_inflight[content_guid=sandbox-dev],search.request search.inflight,tempo,requests
+2026-12-09T18:59:00Z,1.065789,tempo_search_inflight[content_guid=sandbox-dev],search.request search.inflight,tempo,requests
+2026-12-09T19:00:00Z,1.076923,tempo_search_inflight[content_guid=sandbox-dev],search.request search.inflight,tempo,requests

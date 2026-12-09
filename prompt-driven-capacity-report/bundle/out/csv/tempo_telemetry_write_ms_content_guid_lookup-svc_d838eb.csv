@@ -1,0 +1,14 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:39:00Z,8.762342,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:49:00Z,13.236865,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:50:00Z,16.647418,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:51:00Z,61.016768,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:52:00Z,152.432232,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:53:00Z,18.804655,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:54:00Z,11.696801,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:55:00Z,7.595927,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:56:00Z,9.610625,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:57:00Z,9.750633,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:58:00Z,9.433055,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:59:00Z,10.367135,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T19:00:00Z,10.364663,tempo_telemetry_write_ms[content_guid=lookup-svc],telemetry.write telemetry.write.duration_ms,tempo,ms

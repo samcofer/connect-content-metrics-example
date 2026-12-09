@@ -1,0 +1,12 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,242.5,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:37:00Z,242.5,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:38:00Z,242.5,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:39:00Z,242.5,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:40:00Z,242.5,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:58:00Z,133.166667,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T18:59:00Z,173.54931,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T19:00:00Z,161.010903,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T19:01:00Z,153.4375,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T19:02:00Z,152.525338,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms
+2026-12-09T19:03:00Z,153.438085,span_search_duration_p95_ms[content_guid=sandbox-dev],search.duration_ms (span attribute histogram),prometheus,ms

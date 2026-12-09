@@ -1,0 +1,5 @@
+out/
+*/rsconnect-python/
+*.sqlite
+*.sqlite-*
+*.html

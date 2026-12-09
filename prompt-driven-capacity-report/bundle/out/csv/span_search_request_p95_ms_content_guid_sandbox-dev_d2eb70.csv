@@ -1,0 +1,12 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,337.5,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:37:00Z,337.5,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:38:00Z,337.5,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:39:00Z,337.5,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:40:00Z,337.5,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:58:00Z,128.63391,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T18:59:00Z,177.445285,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T19:00:00Z,179.638746,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T19:01:00Z,175.533343,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T19:02:00Z,175.06374,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms
+2026-12-09T19:03:00Z,158.838169,span_search_request_p95_ms[content_guid=sandbox-dev],search.request span duration (spanmetrics),prometheus,ms

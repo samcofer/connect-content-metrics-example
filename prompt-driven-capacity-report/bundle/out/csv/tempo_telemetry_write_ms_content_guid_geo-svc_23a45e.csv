@@ -1,0 +1,15 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:39:00Z,9.562987,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:40:00Z,9.180379,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:49:00Z,40.046145,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:50:00Z,30.086066,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:51:00Z,59.631815,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:52:00Z,151.519262,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:53:00Z,16.000383,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:54:00Z,12.142696,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:55:00Z,7.209692,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:56:00Z,9.206572,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:57:00Z,8.919175,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:58:00Z,9.563056,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:59:00Z,11.225511,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T19:00:00Z,9.325789,tempo_telemetry_write_ms[content_guid=geo-svc],telemetry.write telemetry.write.duration_ms,tempo,ms

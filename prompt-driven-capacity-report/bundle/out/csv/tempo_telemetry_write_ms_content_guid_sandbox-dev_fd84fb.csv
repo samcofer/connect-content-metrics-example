@@ -1,0 +1,5 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:57:00Z,9.837415,tempo_telemetry_write_ms[content_guid=sandbox-dev],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:58:00Z,12.010563,tempo_telemetry_write_ms[content_guid=sandbox-dev],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T18:59:00Z,11.416397,tempo_telemetry_write_ms[content_guid=sandbox-dev],telemetry.write telemetry.write.duration_ms,tempo,ms
+2026-12-09T19:00:00Z,13.156109,tempo_telemetry_write_ms[content_guid=sandbox-dev],telemetry.write telemetry.write.duration_ms,tempo,ms

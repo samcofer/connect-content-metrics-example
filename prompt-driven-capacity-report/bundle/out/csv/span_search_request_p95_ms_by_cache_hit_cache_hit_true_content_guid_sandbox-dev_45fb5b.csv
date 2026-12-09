@@ -1,0 +1,7 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:58:00Z,24.25,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:59:00Z,24.25,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:00:00Z,24.412408,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:01:00Z,24.896449,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:02:00Z,24.880682,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:03:00Z,34.65767,"span_search_request_p95_ms_by_cache_hit[cache_hit=true,content_guid=sandbox-dev]",search.request span duration p95 by cache.hit (spanmetrics),prometheus,ms

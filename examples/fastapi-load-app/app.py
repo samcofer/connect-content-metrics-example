@@ -1,7 +1,10 @@
 """Interactive FastAPI content for Connect per-content CPU/memory metrics testing.
 
 The worker process holds a ~1.2 GB resident array for its lifetime (so memory
-samples are large and steady) and exposes /burn to drive CPU to ~1 core.
+samples are large and steady) and exposes /burn to drive CPU. The matmul runs on
+numpy's BLAS threads: /burn holds about 1 core only when the content environment
+sets OPENBLAS_NUM_THREADS=1 and OMP_NUM_THREADS=1. Without them, numpy's bundled
+OpenBLAS spreads the work across every vCPU on the host.
 connect-session monitors this uvicorn worker directly, so the per-job metrics
 reflect real resource usage.
 """
@@ -25,7 +28,7 @@ def root():
 
 @app.get("/burn")
 def burn(seconds: int = 20):
-    """Spin a single core for `seconds` with dense matmul."""
+    """Run dense matmul for `seconds`: one core with OPENBLAS_NUM_THREADS=1, else every vCPU."""
     end = time.time() + seconds
     x = np.random.rand(1200, 1200)
     iters = 0

@@ -1,0 +1,14 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:39:00Z,12.628232,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:49:00Z,105.813294,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:50:00Z,73.824516,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:51:00Z,86.742992,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:52:00Z,217.302018,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:53:00Z,60.661428,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:54:00Z,25.075163,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:55:00Z,43.27005,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:56:00Z,56.860912,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:57:00Z,33.276897,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:58:00Z,40.664392,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T18:59:00Z,41.608047,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms
+2026-12-09T19:00:00Z,47.904877,tempo_search_request_ms[content_guid=search-svc],search.request span (latency + cache.hit),tempo,ms

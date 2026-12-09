@@ -1,0 +1,54 @@
+; Posit Connect config for the single-host telemetry lab.
+; 10-connect.sh copies this to /etc/rstudio-connect/rstudio-connect.gcfg and
+; replaces @CONNECT_ADDRESS@ with http://<host-private-ip>:3939.
+
+[Server]
+Address = "@CONNECT_ADDRESS@"
+DataDir = "/var/lib/rstudio-connect"
+
+[HTTP]
+Listen = ":3939"
+
+[Authentication]
+Provider = "password"
+
+; One-time admin API key bootstrap (rsconnect bootstrap). Safe to leave on: the
+; endpoint only works once per server.
+[Bootstrap]
+Enabled = true
+SecretKeyFile = "/etc/rstudio-connect/bootstrap-secret.key"
+
+[Python]
+Enabled = true
+Executable = "/opt/python/3.12.11/bin/python3"
+
+[R]
+Enabled = false
+
+[Applications]
+; Per-content CPU/memory job metrics.
+MetricsCollectionEnabled = true
+
+[Metrics]
+; Connect's own Prometheus endpoint, scraped by the lab Prometheus.
+PrometheusListen = "127.0.0.1:3232"
+
+[OpenTelemetry]
+Enabled = true
+; Stamped as service.namespace on every signal (server, content, builders).
+ServiceNamespace = "capacity-lab"
+; AllowContentInstrumentation, TraceUserEnrichmentEnabled and
+; ContentNameEnrichmentEnabled all default to true.
+; PublicTracesOnly defaults to true: only content spans with is_public=true are
+; forwarded to the [OTLPEndpoint] below.
+; Content is NOT instrumented until its own otel_enabled flag is true (default
+; false; content Settings > Monitoring > Traces, or PATCH /__api__/v1/content/{guid}
+; {"otel_enabled": true}). See 30-enable-content-otel.sh.
+
+; The lab OpenTelemetry Collector (otelcol-contrib, host network). Connect
+; appends /v1/traces, /v1/logs and /v1/metrics.
+[OTLPEndpoint "lab"]
+Endpoint = "http://127.0.0.1:4318"
+Traces = true
+Logs = true
+Metrics = true

@@ -1,0 +1,3 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,0.001392,span_content_cpu_user_cores[content_guid=stale-4],"content.cpu.user_seconds (span attribute, rate)",prometheus,cores
+2026-12-09T18:37:00Z,0.000595,span_content_cpu_user_cores[content_guid=stale-4],"content.cpu.user_seconds (span attribute, rate)",prometheus,cores

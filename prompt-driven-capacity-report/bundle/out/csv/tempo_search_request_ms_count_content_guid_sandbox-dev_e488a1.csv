@@ -1,0 +1,5 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:57:00Z,18.0,tempo_search_request_ms_count[content_guid=sandbox-dev],search.request span (latency + cache.hit) (spans per minute),tempo,spans
+2026-12-09T18:58:00Z,68.0,tempo_search_request_ms_count[content_guid=sandbox-dev],search.request span (latency + cache.hit) (spans per minute),tempo,spans
+2026-12-09T18:59:00Z,76.0,tempo_search_request_ms_count[content_guid=sandbox-dev],search.request span (latency + cache.hit) (spans per minute),tempo,spans
+2026-12-09T19:00:00Z,52.0,tempo_search_request_ms_count[content_guid=sandbox-dev],search.request span (latency + cache.hit) (spans per minute),tempo,spans

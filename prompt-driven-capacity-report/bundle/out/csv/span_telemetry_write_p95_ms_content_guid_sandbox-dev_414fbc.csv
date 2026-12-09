@@ -1,0 +1,12 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,152.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:37:00Z,152.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:38:00Z,152.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:39:00Z,152.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:40:00Z,152.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:58:00Z,23.5,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T18:59:00Z,30.598958,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T19:00:00Z,30.403274,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T19:01:00Z,30.0,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T19:02:00Z,29.642857,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms
+2026-12-09T19:03:00Z,31.988095,span_telemetry_write_p95_ms[content_guid=sandbox-dev],telemetry.write span duration p95 (spanmetrics),prometheus,ms

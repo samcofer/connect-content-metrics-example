@@ -1,0 +1,13 @@
+# Any *.json dropped into the host's dashboards directory (mounted at
+# /etc/grafana/dashboards) shows up in the "Capacity Lab" folder within ~10 s.
+apiVersion: 1
+providers:
+  - name: capacity-lab
+    folder: Capacity Lab
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 10
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false

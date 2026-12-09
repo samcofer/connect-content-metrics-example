@@ -1,0 +1,3 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,16777216.0,span_cache_size_bytes[content_guid=stale-3],cache.size_bytes (span attribute),prometheus,bytes
+2026-12-09T18:37:00Z,16777216.0,span_cache_size_bytes[content_guid=stale-3],cache.size_bytes (span attribute),prometheus,bytes

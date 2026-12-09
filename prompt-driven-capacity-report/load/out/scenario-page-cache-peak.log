@@ -1,0 +1,7 @@
+2026-12-09T18:51:46Z before MemTotal=15783MiB MemAvailable=7090MiB (44.9%) Cached=6497MiB Dirty=5MiB
+2026-12-09T18:51:46Z writing 8 GiB to /var/tmp/page-cache-peak.bYxRH0 (buffered, lands in page cache)
+2026-12-09T18:52:52Z after-write MemTotal=15783MiB MemAvailable=4255MiB (27.0%) Cached=3878MiB Dirty=5MiB
+2026-12-09T18:52:52Z re-reading every 15s for 84s to keep it hot
+2026-12-09T18:53:55Z reread MemTotal=15783MiB MemAvailable=6947MiB (44.0%) Cached=6432MiB Dirty=3MiB
+Terminated
+2026-12-09T18:54:46Z after-cleanup MemTotal=15783MiB MemAvailable=6815MiB (43.2%) Cached=1223MiB Dirty=3MiB

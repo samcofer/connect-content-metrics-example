@@ -9,9 +9,10 @@ library(plumber)
 # enabled, which is the default).
 #
 # NOTE: R content telemetry needs the otelsdk package, which Connect installs on
-# the telemetry rebuild. otelsdk is Rust-backed; on a host without a Rust
-# toolchain (or a matching prebuilt binary) its install fails and get_tracer()
-# is a no-op. This file was NOT live-verified in the lab (otelsdk did not install
+# the telemetry rebuild. otelsdk bundles opentelemetry-cpp (C++); building it
+# from source needs cmake, protobuf-compiler/libprotobuf, libcurl, zlib and GNU
+# make (or use a binary repository). If the install fails, get_tracer() is a
+# no-op. This file was NOT live-verified in the lab (otelsdk did not install
 # on the vanilla test host); the Python example is the verified reference. The
 # otel R tracing API used here is otel::get_tracer / start_span / end_span.
 

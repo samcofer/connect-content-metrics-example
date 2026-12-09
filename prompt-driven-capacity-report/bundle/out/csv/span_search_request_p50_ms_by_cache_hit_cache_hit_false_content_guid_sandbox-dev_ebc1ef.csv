@@ -1,0 +1,12 @@
+timestamp,value,series_id,metric,source,unit
+2026-12-09T18:36:00Z,181.25,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:37:00Z,181.25,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:38:00Z,181.25,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:39:00Z,181.25,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:40:00Z,181.25,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:58:00Z,77.887799,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T18:59:00Z,79.19898,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:00:00Z,78.917386,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:01:00Z,78.674602,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:02:00Z,78.654598,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
+2026-12-09T19:03:00Z,77.828035,"span_search_request_p50_ms_by_cache_hit[cache_hit=false,content_guid=sandbox-dev]",search.request span duration p50 by cache.hit (spanmetrics),prometheus,ms
