@@ -2982,7 +2982,7 @@
     {
       "type": "timeseries",
       "title": "Job completions by status / exit code",
-      "description": "Completed jobs per content, status and exit code. Exit 137 = 128 + SIGKILL, the signature of an OOM kill. Datadog equivalent: job.completion (OTLP sum -> count) by content.name, job.status, job.exit_code.",
+      "description": "Completed jobs per content, status and exit code. Exit 137 = 128 + SIGKILL: the OOM killer or an explicit kill (e.g. a job kill order). Interactive content stopped normally can also exit 130/137/143; Connect records those as success. Confirm OOM with the OOM kills panel. Datadog equivalent: job.completion (OTLP sum -> count) by content.name, job.status, job.exit_code.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -3042,8 +3042,8 @@
     },
     {
       "type": "stat",
-      "title": "OOM-killed jobs (exit 137) in range",
-      "description": "Jobs that ended with exit code 137 during the selected time range. Datadog equivalent: sum:job.completion{job.exit_code:137}.as_count().",
+      "title": "Jobs killed by SIGKILL (failed, exit 137) in range",
+      "description": "Jobs that failed with exit code 137 (SIGKILL) in the selected range: the OOM killer or an explicit kill such as a job kill order. Not proof of OOM on its own; confirm with the OOM kills panel. Datadog equivalent: sum:job.completion{job.exit_code:137,job.status:failure}.as_count(); confirm with oom_kill.oom_process.count.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -3055,8 +3055,8 @@
             "uid": "${prom}"
           },
           "refId": "A",
-          "expr": "sum(increase(job_completion_total{job=~\"$connect_job\",content_name=~\"$content_name\",job_exit_code=\"137\"}[$__range])) or vector(0)",
-          "legendFormat": "OOM-killed jobs (exit 137) in range",
+          "expr": "sum(increase(job_completion_total{job=~\"$connect_job\",content_name=~\"$content_name\",job_status=\"failure\",job_exit_code=\"137\"}[$__range])) or vector(0)",
+          "legendFormat": "Jobs killed by SIGKILL (failed, exit 137) in range",
           "range": true,
           "instant": false,
           "format": "time_series"
