@@ -5,8 +5,10 @@ Companion to connect-capacity.json (absolute capacity / health). This one answer
 using the box, relatively": share of memory and CPU per content item and per workload tag,
 ranked, with a per-app table of current / average / peak usage against host size.
 
-Data: the attribution exporter (connect_content_* series, job connect-content-exporter) and
-node_exporter (job node). Run:
+Data: the primary rows are native Connect OpenTelemetry (content.resource.sample spans Connect
+forwards, Connect's job metrics for names; PromQL in native_promql.py) plus node_exporter (job
+node). The attribution exporter (connect_content_* series, job connect-content-exporter) appears
+only in the two comparison rows at the bottom. Run:
 
     python3 build_relative_dashboard.py            # writes connect-relative-usage.json next to this file
     python3 build_relative_dashboard.py -o out.json
@@ -23,6 +25,8 @@ import argparse
 import json
 import pathlib
 
+import native_promql as nq
+
 METRICS = {
     "rss": "connect_content_rss_bytes",
     "cpu": "connect_content_cpu_cores",
@@ -38,6 +42,7 @@ NODE_JOB = 'job="node"'
 DASHBOARD_UID = "connect-relative-usage"
 DASHBOARD_TITLE = "Connect relative resource usage"
 CAPACITY_UID = "connect-capacity"  # sibling dashboard (build_dashboard.py)
+NATIVE_UID = "connect-native-otel"  # sibling dashboard (build_native_dashboard.py)
 DASHBOARD_TAGS = ["posit-connect", "capacity", "telemetry-lab"]
 
 M = METRICS
@@ -129,14 +134,16 @@ def pie(title: str, expr: str, legend: str, desc: str, unit: str, colours: dict,
     }
 
 
-def pct_timeseries(title: str, expr: str, legend: str, desc: str, unit: str, w: int = 24, h: int = 9) -> dict:
+def pct_timeseries(title: str, expr: str, legend: str, desc: str, unit: str, w: int = 24, h: int = 9,
+                   colours: dict | None = None) -> dict:
     # Legend as a table on the right: one row per app, so every series stays visible at this height.
     return {
         "type": "timeseries", "title": title, "description": desc, "datasource": PROM,
         "targets": [target(expr, legend)], "_w": w, "_h": h,
         "fieldConfig": {"defaults": {"unit": unit, "color": OTHER, "custom": {
             "drawStyle": "line", "lineWidth": 1, "fillOpacity": 70, "showPoints": "never", "spanNulls": False,
-            "stacking": {"mode": "percent", "group": "A"}}}, "overrides": colour_overrides(APP_COLOURS)},
+            "stacking": {"mode": "percent", "group": "A"}}},
+            "overrides": colour_overrides(APP_COLOURS if colours is None else colours)},
         "options": {"legend": {"displayMode": "table", "placement": "right", "showLegend": True,
                                "calcs": ["mean", "max", "lastNotNull"], "sortBy": "Mean", "sortDesc": True},
                     "tooltip": {"mode": "multi", "sort": "desc"}},
@@ -229,8 +236,9 @@ def usage_table() -> dict:
     rename.update({NAME: "Content", WL: "Workload"})
     order = {NAME: 0, WL: 1, **{f"Value #{ref}": i + 2 for i, (ref, *_) in enumerate(cols)}}
     return {
-        "type": "table", "title": "Per-app usage: current, average, peak, share of host",
-        "description": "One row per content item, labelled with its current workload tag (an app re-tagged "
+        "type": "table", "title": "External exporter: per-app usage, current, average, peak, share of host",
+        "description": "External exporter (/proc subtree, not Connect-native), for comparison with the native table "
+                       "above. One row per content item, labelled with its current workload tag (an app re-tagged "
                        "inside the time range still shows once). Now = current value; avg and peak = reduced over "
                        "the dashboard time range (PromQL avg_over_time / max_over_time subquery on the per-app "
                        "sum). % of host memory = measured RSS / node MemTotal; % of attributed RSS = share of all "
@@ -256,63 +264,219 @@ def usage_table() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Native (Connect OpenTelemetry) tables, shared with build_native_dashboard.py
+# ---------------------------------------------------------------------------
+def merged_table(title: str, cols: list, desc: str, label_cols: list, sort_by: str, w: int = 24, h: int = 11,
+                 extra_overrides: list | None = None) -> dict:
+    """Instant table queries merged on their label columns.
+
+    cols: (refId, column title, unit, width px, expr); label_cols: (label, column title, width px).
+    """
+    overrides = [{"matcher": {"id": "byName", "options": t},
+                  "properties": [{"id": "unit", "value": u}, {"id": "decimals", "value": 2},
+                                 {"id": "custom.width", "value": width}]} for _, t, u, width, _ in cols]
+    overrides += [{"matcher": {"id": "byName", "options": shown},
+                   "properties": [{"id": "custom.width", "value": width}]} for _, shown, width in label_cols]
+    overrides += extra_overrides or []
+    rename = {f"Value #{ref}": t for ref, t, _, _, _ in cols}
+    rename.update({lbl: shown for lbl, shown, _ in label_cols})
+    order = {**{lbl: i for i, (lbl, _, _) in enumerate(label_cols)},
+             **{f"Value #{ref}": i + len(label_cols) for i, (ref, *_) in enumerate(cols)}}
+    return {
+        "type": "table", "title": title, "description": desc, "datasource": PROM,
+        "targets": [target(expr, "", ref, instant=True, fmt="table") for ref, _, _, _, expr in cols],
+        "_w": w, "_h": h,
+        "fieldConfig": {"defaults": {"custom": {"align": "auto", "cellOptions": {"type": "auto"},
+                                                "minWidth": 80, "wrapHeaderText": True}},
+                        "overrides": overrides},
+        "options": {"showHeader": True, "cellHeight": "sm", "sortBy": [{"displayName": sort_by, "desc": True}]},
+        "transformations": [{"id": "merge", "options": {}},
+                            {"id": "organize", "options": {"excludeByName": {"Time": True}, "indexByName": order,
+                                                           "renameByName": rename}}],
+    }
+
+
+def native_workload_map(kind: str) -> str:
+    """content_name -> current workload (value 1); the newest one in the range for an app that stopped."""
+    x = nq.app(kind)
+    now = f"topk by ({NAME}) (1, group by ({NAME}, {WL}) ({x}))"
+    newest = (f"group by ({NAME}, {WL}) (topk by ({NAME}) (1, "
+              f"max_over_time(timestamp(sum by ({NAME}, {WL}) ({x}))[$__range:])))")
+    return f"({now} or on ({NAME}) {newest})"
+
+
+def native_over_range(fn: str, kind: str) -> str:
+    return f"{fn}(({nq.by(kind, NAME)})[$__range:]) * on ({NAME}) group_left ({WL}) {native_workload_map(kind)}"
+
+
+DD_SAMPLE = (f"APM > Generate Metrics on span {nq.SPANS['sample']} (span tags content.name, workload, job.key "
+             "from the content env vars)")
+DD_NATIVE_RSS = f"{DD_SAMPLE}, measure @content.memory.rss_bytes (max) grouped by content.name"
+DD_NATIVE_CPU = (f"{DD_SAMPLE}, measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by "
+                 "job.key), derivative() per job.key, then sum by content.name")
+
+
+def native_usage_table(h: int = 11) -> dict:
+    rss, cpu = nq.by("rss", NAME, WL), nq.by("cpu", NAME, WL)
+    cols = [
+        ("A", "CPU cores now", "short", 100, cpu),
+        ("B", "CPU cores avg", "short", 100, native_over_range("avg_over_time", "cpu")),
+        ("C", "CPU cores peak", "short", 100, native_over_range("max_over_time", "cpu")),
+        ("D", "RSS now", "bytes", 110, rss),
+        ("E", "RSS avg", "bytes", 110, native_over_range("avg_over_time", "rss")),
+        ("F", "RSS peak", "bytes", 110, native_over_range("max_over_time", "rss")),
+        ("G", "% of host memory", "percentunit", 200, f"{rss} / scalar({nq.host_mem_total()})"),
+        ("H", "% of host CPU", "percentunit", 200, f"{cpu} / scalar({nq.host_cores()})"),
+        ("I", "processes sampled", "short", 100, nq.by("processes", NAME, WL)),
+    ]
+    gauge = [{"matcher": {"id": "byName", "options": t},
+              "properties": [{"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "basic"}},
+                             {"id": "min", "value": 0}, {"id": "max", "value": 1}]}
+             for t in ("% of host memory", "% of host CPU")]
+    return merged_table(
+        "Per-app usage from content spans (native): current, average, peak, share of host", cols,
+        "Connect-native: from the content.resource.sample span each content process emits every 15 s and Connect "
+        "forwards. One row per app, labelled with its current workload (span attribute; 'untagged' until set). "
+        "Now = latest sample; avg and peak = reduced over the dashboard range (avg_over_time / max_over_time "
+        "subquery on the per-app sum). % of host = RSS / node MemTotal and CPU cores / host CPU count. processes "
+        "sampled = content processes (job_key) emitting samples. Each process reports its own /proc/self, so "
+        "child processes it spawns are not included."
+        + dd(f"Table widget, rows by content.name, {DD_SAMPLE} measures with last / avg / max, formulas against "
+             "system.mem.total and system.cpu.num_cores."),
+        [(NAME, "Content", 170), (WL, "Workload", 110)], "RSS now", h=h, extra_overrides=gauge)
+
+
+# ---------------------------------------------------------------------------
+# Native vs external exporter
+# ---------------------------------------------------------------------------
+def compare_timeseries(title: str, native: str, exporter: str, desc: str, unit: str, w: int = 12,
+                       h: int = 9) -> dict:
+    """Per app: native span-reported (solid) against the exporter's /proc subtree measurement (dashed)."""
+    n_leg = "{{" + NAME + "}}"
+    overrides = colour_overrides(APP_COLOURS, " (native|exporter)")
+    overrides.append({"matcher": {"id": "byRegexp", "options": ".* exporter$"}, "properties": [
+        {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}},
+        {"id": "custom.lineWidth", "value": 2}]})
+    return {
+        "type": "timeseries", "title": title, "description": desc, "datasource": PROM,
+        "targets": [target(native, n_leg + " native", "A"), target(exporter, n_leg + " exporter", "B")],
+        "_w": w, "_h": h,
+        "fieldConfig": {"defaults": {"unit": unit, "color": OTHER, "custom": {
+            "drawStyle": "line", "lineWidth": 1, "fillOpacity": 0, "showPoints": "never", "spanNulls": False,
+            "stacking": {"mode": "none", "group": "A"}}}, "overrides": overrides},
+        "options": {"legend": {"displayMode": "table", "placement": "right", "showLegend": True,
+                               "calcs": ["mean", "max", "lastNotNull"], "sortBy": "Name", "sortDesc": False},
+                    "tooltip": {"mode": "multi", "sort": "desc"}},
+    }
+
+
+def compare_table() -> dict:
+    n_rss, x_rss = nq.by("rss", NAME), by("rss", NAME)
+    n_cpu, x_cpu = nq.by("cpu", NAME), by("cpu", NAME)
+    cols = [
+        ("A", "RSS native", "bytes", 120, n_rss),
+        ("B", "RSS exporter", "bytes", 120, x_rss),
+        ("C", "RSS native / exporter", "percentunit", 150, f"{n_rss} / ({x_rss} > 0)"),
+        ("D", "CPU cores native", "short", 120, n_cpu),
+        ("E", "CPU cores exporter", "short", 120, x_cpu),
+        ("F", "CPU native / exporter", "percentunit", 150, f"{n_cpu} / ({x_cpu} > 0)"),
+    ]
+    return merged_table(
+        "Native vs exporter per app, now", cols,
+        "Current per-app values from both sources, joined on content_name. Native = the app process's own "
+        "/proc/self as reported on content.resource.sample spans; exporter = Connect's PID -> content mapping plus "
+        "the whole /proc process subtree. Ratios far below 100% mean work in child processes (resource-burner burns "
+        "CPU in children) or processes the app does not sample; a row with only exporter values is content that "
+        "emits no sample spans; a row with only native values is content the exporter does not see."
+        + dd(f"two Query Value / Table columns: the {nq.SPANS['sample']} span metric and the OpenMetrics "
+             f"{DD_NS}rss_bytes / cpu_cores, with a ratio formula."),
+        [(NAME, "Content", 200)], "RSS exporter", h=10)
+
+
+# ---------------------------------------------------------------------------
 # Layout
 # ---------------------------------------------------------------------------
 def panels_spec() -> list:
     n_legend, wl_legend = "{{" + NAME + "}}", "{{" + WL + "}}"
     busy = f'1 - avg(rate({M["cpu_seconds"]}{{{NODE_JOB}, mode="idle"}}[$__rate_interval]))'
+    native_total = nq.total("rss")
     return [
-        row("Share now"),
-        pie("Memory share by app", by("rss", NAME), n_legend,
-            "Measured process-subtree RSS per content item, current value, as a share of the selected apps."
-            + dd(f"Pie chart widget, sum:{DD_NS}rss_bytes{{$workload,$content_name}} by {{content_name}}."),
+        row("Share now (native: content spans via Connect)"),
+        pie("Memory share by app", nq.by("rss", NAME), n_legend,
+            "Connect-native: span-reported RSS per app (content.resource.sample, the app process's own /proc/self), "
+            "current value, as a share of the selected apps." + dd(DD_NATIVE_RSS + ", Pie chart widget."),
             "bytes", APP_COLOURS, w=12),
-        pie("CPU share by app", by("cpu", NAME), n_legend,
-            "CPU cores in use per content item, current value, as a share of the selected apps."
-            + dd(f"Pie chart widget, sum:{DD_NS}cpu_cores{{$workload,$content_name}} by {{content_name}}."),
+        pie("CPU share by app", nq.by("cpu", NAME), n_legend,
+            "Connect-native: span-reported CPU cores per app (deriv of the cumulative CPU seconds per process), "
+            "current value, as a share of the selected apps." + dd(DD_NATIVE_CPU + ", Pie chart widget."),
             "short", APP_COLOURS, w=12),
-        pie("Memory share by workload tag", by("rss", WL), wl_legend,
-            "Measured RSS summed by the Connect tag category 'workload' (production / dev-test / analytics / load-test)."
-            + dd(f"Pie chart widget, sum:{DD_NS}rss_bytes{{*}} by {{workload}}."),
+        pie("Memory share by workload tag", nq.by("rss", WL), wl_legend,
+            "Span-reported RSS summed by the workload span attribute (set from the content's WORKLOAD env var; "
+            "untagged until it is set)."
+            + dd(DD_NATIVE_RSS.replace("grouped by content.name", "grouped by workload") + ", Pie chart widget."),
             "bytes", WORKLOAD_COLOURS, w=12, h=8, labels=("name", "percent")),
-        pie("CPU share by workload tag", by("cpu", WL), wl_legend,
-            "CPU cores summed by the Connect tag category 'workload'."
-            + dd(f"Pie chart widget, sum:{DD_NS}cpu_cores{{*}} by {{workload}}."),
+        pie("CPU share by workload tag", nq.by("cpu", WL), wl_legend,
+            "Span-reported CPU cores summed by the workload span attribute."
+            + dd(DD_NATIVE_CPU.replace("sum by content.name", "sum by workload") + ", Pie chart widget."),
             "short", WORKLOAD_COLOURS, w=12, h=8, labels=("name", "percent")),
-        row("Share over time"),
-        pct_timeseries("Relative memory over time", by("rss", NAME), n_legend,
-                       "Each app's RSS as a percentage of the selected apps' total (100% stacked). The tooltip and "
-                       "legend show absolute bytes."
-                       + dd(f"Timeseries widget, area display, sum:{DD_NS}rss_bytes by {{content_name}} divided by the "
-                            "ungrouped sum in a formula."),
+        row("Share over time (native)"),
+        pct_timeseries("Relative memory over time", nq.by("rss", NAME), n_legend,
+                       "Each app's span-reported RSS as a percentage of the selected apps' total (100% stacked). The "
+                       "tooltip and legend show absolute bytes."
+                       + dd(DD_NATIVE_RSS + ", Timeseries widget, area display, divided by the ungrouped sum."),
                        "bytes"),
-        pct_timeseries("Relative CPU over time", by("cpu", NAME), n_legend,
-                       "Each app's CPU cores as a percentage of the selected apps' total (100% stacked). The tooltip and "
-                       "legend show absolute cores."
-                       + dd(f"Timeseries widget, area display, sum:{DD_NS}cpu_cores by {{content_name}} divided by the "
-                            "ungrouped sum in a formula."),
+        pct_timeseries("Relative CPU over time", nq.by("cpu", NAME), n_legend,
+                       "Each app's span-reported CPU cores as a percentage of the selected apps' total (100% stacked). "
+                       "The tooltip and legend show absolute cores."
+                       + dd(DD_NATIVE_CPU + ", Timeseries widget, area display, divided by the ungrouped sum."),
                        "short"),
-        row("Per-app detail"),
-        usage_table(),
-        bargauge("RSS ranking", by("rss", NAME),
-                 "Apps ranked by current measured RSS." + dd(f"Top List widget, sum:{DD_NS}rss_bytes by {{content_name}}."),
-                 "bytes"),
-        bargauge("CPU ranking", by("cpu", NAME),
-                 "Apps ranked by current CPU cores." + dd(f"Top List widget, sum:{DD_NS}cpu_cores by {{content_name}}."),
-                 "short"),
+        row("Per-app detail (native)"),
+        native_usage_table(),
+        bargauge("RSS ranking", nq.by("rss", NAME),
+                 "Apps ranked by current span-reported RSS." + dd(DD_NATIVE_RSS + ", Top List widget."), "bytes"),
+        bargauge("CPU ranking", nq.by("cpu", NAME),
+                 "Apps ranked by current span-reported CPU cores." + dd(DD_NATIVE_CPU + ", Top List widget."), "short"),
         row("Host context"),
-        stat("Attributed RSS (all content)", f'sum({M["rss"]})',
-             "Total measured RSS of every Connect content process tree (ignores the variable filter)."
-             + dd(f"Query Value widget, sum:{DD_NS}rss_bytes{{*}}."), "bytes"),
-        stat("Unattributed RSS", f'sum({M["unattributed_rss"]})',
-             "Host used memory minus attributed content RSS: Connect server, OS, everything else."
-             + dd(f"Query Value widget, {DD_NS}unattributed_rss_bytes."), "bytes"),
+        stat("Span-reported RSS (all content)", native_total,
+             "Sum of every content process's span-reported RSS (ignores the variable filter)."
+             + dd(DD_NATIVE_RSS.replace(" grouped by content.name", "") + ", Query Value widget, sum."), "bytes"),
+        stat("Host used, not in native samples", f"{nq.host_mem_used()} - {native_total}",
+             "Host used memory (MemTotal - MemAvailable) minus all span-reported RSS: Connect server, OS, child "
+             "processes, content that emits no sample spans."
+             + dd("system.mem.total - system.mem.usable minus the sum of the sample RSS metric."), "bytes"),
         stat("MemAvailable", host("mem_available"),
              "Kernel estimate of memory available without swapping (node_exporter)."
              + dd("Query Value widget, system.mem.usable."), "bytes"),
         stat("Host CPU busy", busy,
              "Share of all host CPUs not idle, averaged across cores."
              + dd("Query Value widget, 100 - avg:system.cpu.idle."), "percentunit"),
+        row("Native vs external exporter (comparison)"),
+        compare_timeseries("RSS per app: native (solid) vs exporter (dashed)", nq.by("rss", NAME), by("rss", NAME),
+                           "Span-reported RSS (the app process's own /proc/self, Connect-native) against the external "
+                           "exporter's measured /proc subtree RSS for the same app. The gap is memory in child "
+                           "processes or in processes the app does not sample."
+                           + dd(f"{DD_NATIVE_RSS}, overlaid with the OpenMetrics {DD_NS}rss_bytes."), "bytes"),
+        compare_timeseries("CPU per app: native (solid) vs exporter (dashed)", nq.by("cpu", NAME), by("cpu", NAME),
+                           "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner shows "
+                           "the case native cannot see: its CPU is burned in child processes."
+                           + dd(f"{DD_NATIVE_CPU}, overlaid with the OpenMetrics {DD_NS}cpu_cores."), "short"),
+        compare_table(),
+        row("External exporter (comparison)"),
+        pie("External exporter: memory share by app", by("rss", NAME), n_legend,
+            "External exporter, not Connect-native: measured process-subtree RSS per content item."
+            + dd(f"Pie chart widget, sum:{DD_NS}rss_bytes{{$workload,$content_name}} by {{content_name}}."),
+            "bytes", APP_COLOURS, w=12),
+        pie("External exporter: CPU share by app", by("cpu", NAME), n_legend,
+            "External exporter, not Connect-native: subtree CPU cores per content item."
+            + dd(f"Pie chart widget, sum:{DD_NS}cpu_cores{{$workload,$content_name}} by {{content_name}}."),
+            "short", APP_COLOURS, w=12),
+        usage_table(),
+        stat("External exporter: attributed RSS (all content)", f'sum({M["rss"]})',
+             "External exporter: total measured RSS of every Connect content process tree (ignores the filter)."
+             + dd(f"Query Value widget, sum:{DD_NS}rss_bytes{{*}}."), "bytes", w=12),
+        stat("External exporter: unattributed RSS", f'sum({M["unattributed_rss"]})',
+             "External exporter: host used memory minus attributed content RSS."
+             + dd(f"Query Value widget, {DD_NS}unattributed_rss_bytes."), "bytes", w=12),
     ]
 
 
@@ -334,17 +498,22 @@ def layout() -> list:
 
 
 def templating() -> list:
-    def query_var(name, label, query):
+    def query_var(name, label, query, regex):
+        # query_result(): native names (Connect job metrics / span labels) and exporter names in one list.
         return {"name": name, "label": label, "type": "query", "datasource": PROM,
-                "definition": query, "query": {"query": query, "refId": f"{name}-var", "qryType": 1},
-                "refresh": 2, "sort": 1, "regex": "", "hide": 0, "multi": True, "includeAll": True,
+                "definition": query, "query": {"query": query, "refId": f"{name}-var", "qryType": 3},
+                "refresh": 2, "sort": 1, "regex": regex, "hide": 0, "multi": True, "includeAll": True,
                 "allValue": ".*", "current": {"selected": True, "text": ["All"], "value": ["$__all"]}, "options": []}
 
+    wl_q = (f'query_result(group by ({WL}) ({nq.named(nq.universe())})'
+            f' or group by ({WL}) ({M["rss"]}))')
+    name_q = (f'query_result(group by ({NAME}) ({nq.select(nq.named(nq.universe()), content=False)})'
+              f' or group by ({NAME}) ({M["rss"]}{{{WL}=~"$workload"}}))')
     return [
         {"name": "prom", "label": "Prometheus", "type": "datasource", "query": "prometheus", "current": {},
          "hide": 0, "refresh": 1, "regex": "", "options": [], "includeAll": False, "multi": False},
-        query_var(WL, "Workload tag", f'label_values({M["rss"]}, {WL})'),
-        query_var(NAME, "Content", f'label_values({M["rss"]}{{{WL}=~"$workload"}}, {NAME})'),
+        query_var(WL, "Workload tag", wl_q, nq.label_regex(WL)),
+        query_var(NAME, "Content", name_q, nq.label_regex(NAME)),
     ]
 
 
@@ -352,8 +521,9 @@ def build() -> dict:
     return {
         "uid": DASHBOARD_UID,
         "title": DASHBOARD_TITLE,
-        "description": "Relative resource usage per Posit Connect content item and workload tag on one host. "
-                       "Every panel description names the Datadog equivalent.",
+        "description": "Relative resource usage per Posit Connect content item and workload tag on one host, "
+                       "from Connect-native OpenTelemetry (content spans); the external exporter only in the "
+                       "comparison rows. Every panel description names the Datadog equivalent.",
         "tags": DASHBOARD_TAGS,
         "timezone": "utc",
         "editable": True,
@@ -367,9 +537,12 @@ def build() -> dict:
             {"builtIn": 1, "datasource": {"type": "grafana", "uid": "-- Grafana --"}, "enable": True, "hide": True,
              "iconColor": "rgba(0, 211, 255, 1)", "name": "Annotations & Alerts", "type": "dashboard"}]},
         "panels": layout(),
-        "links": [{"title": "Connect capacity and health", "type": "link", "url": f"/d/{CAPACITY_UID}",
-                   "icon": "dashboard", "keepTime": True, "includeVars": False, "targetBlank": False,
-                   "tags": [], "asDropdown": False, "tooltip": "Absolute capacity / health view"}],
+        "links": [{"title": title, "type": "link", "url": f"/d/{uid}", "icon": "dashboard", "keepTime": True,
+                   "includeVars": False, "targetBlank": False, "tags": [], "asDropdown": False, "tooltip": tip}
+                  for title, uid, tip in (
+                      ("Connect capacity and health", CAPACITY_UID, "Absolute capacity / health view"),
+                      ("Connect native OTel per-app usage", NATIVE_UID,
+                       "Native-only per-app view with jobs, requests and coverage"))],
     }
 
 

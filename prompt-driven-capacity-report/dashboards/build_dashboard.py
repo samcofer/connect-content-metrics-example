@@ -18,8 +18,10 @@ import argparse
 import json
 import pathlib
 
+import native_promql as nq
 # Fixed per-app / per-workload colours shared with the relative-usage dashboard (sibling file).
-from build_relative_dashboard import APP_COLOURS, OTHER, WORKLOAD_COLOURS, colour_overrides
+from build_relative_dashboard import (APP_COLOURS, DD_NATIVE_CPU, DD_NATIVE_RSS, OTHER, WORKLOAD_COLOURS,
+                                      colour_overrides, compare_timeseries)
 
 # ---------------------------------------------------------------------------
 # ONE mapping: logical key -> Prometheus series name as it lands in Prometheus.
@@ -101,6 +103,7 @@ SPANS = {
 
 DASHBOARD_UID = "connect-capacity"
 DASHBOARD_TITLE = "Connect capacity and health (telemetry lab)"
+RELATIVE_UID, NATIVE_UID = "connect-relative-usage", "connect-native-otel"
 PHASE_TAG = "load-phase"  # tag used by push_phase_annotations.py
 
 M, L, S = METRICS, LABELS, SPANS
@@ -117,21 +120,18 @@ def mem(key: str) -> str:
 
 
 def named(expr: str) -> str:
-    """Attach content_name to a series keyed only by content_guid.
+    """Attach content_name to a series keyed by content_guid, natively, and apply $content_name.
 
-    Content spans carry content.guid but not content.name (verified on the
-    2026.10 evidence; ContentNameEnrichmentEnabled covers metrics and logs
-    only), so span-derived metrics borrow the name from the attribution
-    exporter. Guids the exporter does not know (or exporter down) still show,
-    labeled with the guid, so the panel never goes blank because of the join.
+    The name comes from the content_name span label (content.name set by the content), else from
+    Connect's own job metrics (ContentNameEnrichmentEnabled), else the guid itself, so the panel never
+    goes blank because of the join. No exporter involved (native_promql.named / select).
     """
-    g, n = L["content_guid"], L["content_name"]
-    names_sel = f'group by ({g}, {n}) ({M["content_processes"]}{{{CNAME}}})'
-    names_all = f'group by ({g}) ({M["content_processes"]})'
-    return (
-        f'(({expr}) * on({g}) group_left({n}) {names_sel})'
-        f' or label_replace(({expr}) unless on({g}) {names_all}, "{n}", "$1", "{g}", "(.*)")'
-    )
+    return nq.select(nq.named(expr), workload=False)
+
+
+def native(kind: str, *labels: str) -> str:
+    """Native per-app series (content.resource.sample spans), filtered by $content_name."""
+    return nq.by(kind, *labels, workload=False)
 
 
 # ---------------------------------------------------------------------------
@@ -283,62 +283,110 @@ def row_memory() -> list:
 
 
 def row_attribution() -> list:
-    g, n, wl = L["content_guid"], L["content_name"], L["workload"]
+    n, wl = L["content_name"], L["workload"]
+    rest = "host used, not in native samples"
+    apps, wls = colour_overrides(APP_COLOURS), colour_overrides(WORKLOAD_COLOURS)
+    return [
+        timeseries("RSS by content (native, span-reported) + rest of host used",
+                   refs((native("rss", n), "{{" + n + "}}"),
+                        (f"{nq.host_mem_used()} - {nq.total('rss')}", rest)),
+                   "Connect-native: RSS each content process reports for itself on its content.resource.sample "
+                   "span (every 15 s; Connect forwards the span, the collector turns it into a metric), summed per "
+                   "content item, stacked with the rest of host used memory (MemTotal - MemAvailable): Connect "
+                   "server, OS, child processes, content without samples. "
+                   + dd(DD_NATIVE_RSS + "; rest = system.mem.total - system.mem.usable minus the sum."),
+                   unit="bytes", stack=True, w=12, h=8,
+                   overrides=apps + colour_overrides({rest: WORKLOAD_COLOURS["untagged"]}), colour=OTHER),
+        timeseries("CPU cores by content (native, span-reported)",
+                   refs((native("cpu", n), "{{" + n + "}}")),
+                   "CPU cores per content item: deriv() of the cumulative CPU seconds each process reports, summed "
+                   "over its processes. A process's own CPU only: work in child processes is not included. "
+                   + dd(DD_NATIVE_CPU + "."),
+                   unit="short", stack=True, w=12, h=8, overrides=apps, colour=OTHER),
+        timeseries("RSS by workload (production vs dev-test)",
+                   refs((native("rss", wl), "{{" + wl + "}}")),
+                   "Same span-reported RSS split by the workload span attribute (from the content's WORKLOAD env "
+                   "var; untagged until set). Shows how much of the host the dev/test sandbox takes from "
+                   "production. " + dd(DD_NATIVE_RSS.replace("content.name", "workload") + "."),
+                   unit="bytes", stack=True, w=8, h=8, overrides=wls, colour=OTHER),
+        timeseries("CPU by workload",
+                   refs((native("cpu", wl), "{{" + wl + "}}")),
+                   "Span-reported CPU cores split by the workload span attribute. "
+                   + dd(DD_NATIVE_CPU.replace("sum by content.name", "sum by workload") + "."),
+                   unit="short", stack=True, w=8, h=8, overrides=wls, colour=OTHER),
+        timeseries("Processes sampled per content",
+                   refs((native("processes", n), "{{" + n + "}}")),
+                   "Content processes (job_key) currently emitting content.resource.sample spans, per content item. "
+                   + dd("count of distinct job.key per content.name on the span metric."),
+                   w=8, h=8, overrides=apps, colour=OTHER),
+        table("Current attribution snapshot (native)", [
+            target(native("rss", n, wl), "", "A", instant=True, fmt="table"),
+            target(native("cpu", n, wl), "", "B", instant=True, fmt="table"),
+            target(native("processes", n, wl), "", "C", instant=True, fmt="table")],
+            "One row per content item from the content spans. A=RSS bytes, B=CPU cores, C=processes sampled. "
+            + dd("Query Value / Table widget over the span-based metrics."),
+            w=24, h=7,
+            transformations=[{"id": "merge", "options": {}},
+                             {"id": "organize", "options": {"excludeByName": {"Time": True},
+                                                            "renameByName": {"Value #A": "RSS (bytes)", "Value #B": "CPU cores",
+                                                                             "Value #C": "processes sampled"}}}]),
+    ]
+
+
+def row_exporter() -> list:
+    """The attribution exporter (/proc subtree): not Connect-native, kept to compare against."""
+    n, wl = L["content_name"], L["workload"]
     rss, cpu = M["content_rss"], M["content_cpu"]
     unattributed = "unattributed (host used - attributed)"
-    apps, pairs, wls = (colour_overrides(APP_COLOURS), colour_overrides(APP_COLOURS, "( .*)?"),
-                        colour_overrides(WORKLOAD_COLOURS))
+    apps, pairs = colour_overrides(APP_COLOURS), colour_overrides(APP_COLOURS, "( .*)?")
+    xp = "External exporter, not Connect-native. "
     return [
-        timeseries("RSS by content (measured) + unattributed",
+        compare_timeseries("RSS per app: native (solid) vs external exporter (dashed)",
+                           native("rss", n), f'sum by ({n}) ({rss}{{{CNAME}}})',
+                           "Span-reported RSS (the app process's own /proc/self) against the exporter's /proc subtree "
+                           "RSS for the same app. The gap is memory in child processes or unsampled processes. "
+                           + dd(DD_NATIVE_RSS + ", overlaid with the OpenMetrics check on :9464."), "bytes"),
+        compare_timeseries("CPU per app: native (solid) vs external exporter (dashed)",
+                           native("cpu", n), f'sum by ({n}) ({cpu}{{{CNAME}}})',
+                           "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner burns "
+                           "CPU in child processes, which only the exporter sees. "
+                           + dd(DD_NATIVE_CPU + ", overlaid with the OpenMetrics check on :9464."), "short"),
+        timeseries("External exporter: RSS by content (measured) + unattributed",
                    refs((f'sum by ({n}) ({rss}{{{CNAME}}})', "{{" + n + "}}"),
                         (f'{M["unattributed_rss"]}', unattributed)),
-                   "Process-subtree RSS per content item from the attribution exporter (/proc subtree joined to "
+                   xp + "Process-subtree RSS per content item from the attribution exporter (/proc subtree joined to "
                    "Connect's PID -> content mapping), stacked with the unattributed remainder the exporter reports "
                    "(host used minus attributed RSS: Connect server, OS, uninstrumented processes). "
                    + dd("OpenMetrics check on :9464 (custom metrics, namespace + metric name), or Live Processes "
                         "process-based metrics proc.* grouped by a content tag."),
                    unit="bytes", stack=True, w=12, h=8,
                    overrides=apps + colour_overrides({unattributed: WORKLOAD_COLOURS["untagged"]}), colour=OTHER),
-        timeseries("CPU cores by content (measured)",
-                   refs((f'sum by ({n}) ({cpu}{{{CNAME}}})', "{{" + n + "}}")),
-                   "CPU cores in use per content item (subtree utime+stime delta / wall time). "
-                   + dd("OpenMetrics check on :9464, or Live Processes proc.* (Total CPU %)."),
-                   unit="short", stack=True, w=12, h=8, overrides=apps, colour=OTHER),
-        timeseries("RSS by workload (production vs dev-test)",
-                   refs((f'sum by ({wl}) ({rss}{{{CNAME}}})', "{{" + wl + "}}")),
-                   "Same RSS split by the Connect tag 'workload'. Shows how much of the host the dev/test sandbox takes "
-                   "from production. " + dd("same metric, grouped by the workload tag."),
-                   unit="bytes", stack=True, w=8, h=8, overrides=wls, colour=OTHER),
-        timeseries("CPU by workload",
-                   refs((f'sum by ({wl}) ({cpu}{{{CNAME}}})', "{{" + wl + "}}")),
-                   "CPU cores split by workload tag. " + dd("same metric, grouped by the workload tag."),
-                   unit="short", stack=True, w=8, h=8, overrides=wls, colour=OTHER),
-        timeseries("Processes per content",
+        timeseries("External exporter: processes per content",
                    refs((f'sum by ({n}) ({M["content_processes"]}{{{CNAME}}})', "{{" + n + "}}")),
-                   "Running processes Connect reports per content (min/max processes in action). "
+                   xp + "Running processes Connect reports per content (min/max processes in action). "
                    + dd("OpenMetrics check on :9464; Live Processes count."),
-                   w=8, h=8, overrides=apps, colour=OTHER),
-        timeseries("RSS: measured vs Connect-reported",
+                   w=12, h=8, overrides=apps, colour=OTHER),
+        timeseries("External exporter: RSS measured vs Connect-reported",
                    refs((f'sum by ({n}) ({rss}{{{CNAME}}})', "{{" + n + "}} measured"),
                         (f'sum by ({n}) ({M["content_reported_rss"]}{{{CNAME}}})', "{{" + n + "}} Connect-reported")),
-                   "Measured subtree RSS against Connect's own number (/__api__/metrics/procs ram). Rendered content "
-                   "(the notebook) shows the undercount: Connect sees the supervisor, not the kernel. "
+                   xp + "Measured subtree RSS against Connect's own number (/__api__/metrics/procs ram). Rendered "
+                   "content (the notebook) shows the undercount: Connect sees the supervisor, not the kernel. "
                    + dd("OpenMetrics check on :9464 (both series)."),
                    unit="bytes", w=12, h=8,
                    overrides=pairs + [line_override(".*Connect-reported", dash=True)], colour=OTHER),
-        timeseries("CPU: measured vs Connect-reported",
+        timeseries("External exporter: CPU measured vs Connect-reported",
                    refs((f'sum by ({n}) ({cpu}{{{CNAME}}})', "{{" + n + "}} measured"),
                         (f'sum by ({n}) ({M["content_reported_cpu"]}{{{CNAME}}})', "{{" + n + "}} Connect-reported")),
-                   "Measured CPU cores against Connect's cpu_current for the same PIDs. "
+                   xp + "Measured CPU cores against Connect's cpu_current for the same PIDs. "
                    + dd("OpenMetrics check on :9464 (both series)."),
                    unit="short", w=12, h=8,
                    overrides=pairs + [line_override(".*Connect-reported", dash=True)], colour=OTHER),
-        table("Current attribution snapshot", [
+        table("External exporter: attribution snapshot", [
             target(f'sum by ({n}, {wl}) ({rss}{{{CNAME}}})', "", "A", instant=True, fmt="table"),
             target(f'sum by ({n}, {wl}) ({cpu}{{{CNAME}}})', "", "B", instant=True, fmt="table"),
             target(f'sum by ({n}, {wl}) ({M["content_reported_rss"]}{{{CNAME}}})', "", "C", instant=True, fmt="table"),
             target(f'sum by ({n}, {wl}) ({M["content_processes"]}{{{CNAME}}})', "", "D", instant=True, fmt="table")],
-            "One row per content item. A=RSS bytes, B=CPU cores, C=Connect-reported RSS bytes, D=processes. "
+            xp + "One row per content item. A=RSS bytes, B=CPU cores, C=Connect-reported RSS bytes, D=processes. "
             + dd("Query Value / Table widget over the same OpenMetrics metrics."),
             w=24, h=7,
             transformations=[{"id": "merge", "options": {}},
@@ -459,7 +507,8 @@ def row_cache() -> list:
                    + dd(f"APM > Generate Metrics on span {S['search']}: duration percentiles grouped by @cache.hit, content.guid."),
                    unit="ms", w=12, h=8, overrides=[line_override(".* p50 .*", dash=True)]),
         timeseries("Cache size per content (from spans)",
-                   refs((named(f'max by ({g}) ({M["span_cache_size"]})'), "{{content_name}}")),
+                   refs((named(f'max by ({g}) (last_over_time({M["span_cache_size"]}{{{g}!=""}}[{nq.SAMPLE_WINDOW}]))'),
+                         "{{content_name}}")),
                    "cache.size_bytes as self-reported on content spans (otelcol signal_to_metrics gauge). "
                    "search-svc should climb without bound, geo-svc should plateau at CACHE_MAX_BYTES, lookup-svc stays 0. "
                    + dd("APM > Generate Metrics on @cache.size_bytes (max), grouped by content.guid."),
@@ -469,20 +518,14 @@ def row_cache() -> list:
                                f'sum by ({g}) (rate({M["span_cache_requests"]}[$__rate_interval]))'), "{{content_name}}")),
                    "Share of searches answered from cache, per content. "
                    + dd(f"span-based count metric on {S['search']} grouped by @cache.hit, then a ratio formula."),
-                   unit="percentunit", minv=0, maxv=1, w=8, h=8),
-        timeseries("Self-reported RSS per content (from spans)",
-                   refs((named(f'max by ({g}) ({M["span_rss"]})'), "{{content_name}}")),
-                   f"content.memory.rss_bytes from '{S['sample']}' spans (every 15 s). Cross-check against the exporter's "
-                   "measured RSS in the Attribution row. "
-                   + dd(f"APM > Generate Metrics on @content.memory.rss_bytes from span {S['sample']}."),
-                   unit="bytes", w=8, h=8),
+                   unit="percentunit", minv=0, maxv=1, w=12, h=8),
         timeseries("Search duration p95 (span attribute)",
                    refs((named(f'histogram_quantile(0.95, sum by (le, {g}) (rate({M["span_search_duration_bucket"]}[$__rate_interval])))'),
                          "{{content_name}}")),
                    "search.duration_ms measured inside the handler (excludes proxy / queueing), as a histogram from "
                    "signal_to_metrics. Gap vs the span-duration panel = time outside the handler. "
                    + dd("APM > Generate Metrics on @search.duration_ms (p95)."),
-                   unit="ms", w=8, h=8),
+                   unit="ms", w=12, h=8),
         timeseries("Cold start p95 (worker.process.startup, spanmetrics)",
                    refs((named(f'histogram_quantile(0.95, sum by (le, {g}) (rate({M["span_duration_bucket"]}{{{startup_sel}}}[$job_window])))'),
                          "{{content_name}}")),
@@ -518,7 +561,7 @@ Run `python3 dashboards/push_phase_annotations.py` after a load run to draw them
 | sessions-1 / -2 / -4 | 1, 2, 4 sessions per production svc | cache growth per svc, latency hit vs miss |
 | sessions-8-concurrent-search | 8 sessions per svc + bursts of simultaneous searches | worker pool utilization, lookup-svc capacity rejections (max_conns_per_process=4) |
 | page-cache-peak | large file written + re-read on the host | naive used% jumps, available% barely moves |
-| memory-pressure-incident | /hog in search-svc + geo-svc, plus an allocator outside Connect (nightly-batch may overlap) | available% falls, unattributed RSS rises, major faults, PSI, OOM kills / exit 137 |
+| memory-pressure-incident | /hog in search-svc + geo-svc, plus an allocator outside Connect (nightly-batch may overlap) | available% falls, host used not in native samples rises, major faults, PSI, OOM kills / exit 137 |
 | devtest-overlap | 4 sessions per production svc + 6 sandbox-dev sessions | workload=dev-test share of RSS / CPU |
 | cooldown | load stops | what is released (geo LRU) vs retained (search-svc unbounded cache) |
 
@@ -549,11 +592,12 @@ def row_concurrency() -> list:
 # ---------------------------------------------------------------------------
 ROWS = [
     ("1. Memory truth (host)", row_memory),
-    ("2. Attribution (who owns the memory and CPU)", row_attribution),
+    ("2. Attribution (native: content spans via Connect)", row_attribution),
     ("3. Capacity signals (Connect server)", row_capacity),
     ("4. Jobs", row_jobs),
     ("5. Cache internals (from content spans)", row_cache),
     ("6. Concurrency / load phases", row_concurrency),
+    ("7. External exporter (comparison, not Connect-native)", row_exporter),
 ]
 
 
@@ -585,7 +629,8 @@ def templating() -> list:
 
     def query_var(name, label, query, multi=False, include_all=False, all_value=None, sort=1):
         v = {"name": name, "label": label, "type": "query", "datasource": PROM,
-             "definition": query, "query": {"query": query, "refId": f"{name}-var", "qryType": 1},
+             "definition": query, "query": {"query": query, "refId": f"{name}-var",
+                                            "qryType": 3 if query.startswith("query_result(") else 1},
              "refresh": 2, "sort": sort, "regex": "", "hide": 0, "multi": multi, "includeAll": include_all,
              "current": {}, "options": []}
         if include_all:
@@ -599,8 +644,12 @@ def templating() -> list:
         query_var("node", "Host (node_exporter instance)", f'label_values({M["mem_total"]}, {L["node"]})'),
         query_var("connect_job", "Connect metrics source (scrape job)",
                   f'label_values({M["worker_pool_size"]}, {L["connect_job"]})'),
-        query_var("content_name", "Content", f'label_values({M["content_processes"]}, {L["content_name"]})',
-                  multi=True, include_all=True),
+        # Native names (span label / Connect job metrics) plus the exporter's, in one list.
+        {**query_var("content_name", "Content",
+                     f'query_result(group by ({L["content_name"]}) ({nq.named(nq.universe())})'
+                     f' or group by ({L["content_name"]}) ({M["content_processes"]}))',
+                     multi=True, include_all=True),
+         "regex": nq.label_regex(L["content_name"])},
         {"name": "job_window", "label": "Job rate window", "type": "custom", "query": "15m,30m,1h,3h",
          "current": {"selected": True, "text": "30m", "value": "30m"}, "hide": 0, "multi": False, "includeAll": False,
          "options": [{"selected": v == "30m", "text": v, "value": v} for v in ("15m", "30m", "1h", "3h")]},
@@ -635,9 +684,13 @@ def build() -> dict:
         "templating": {"list": templating()},
         "annotations": annotations(),
         "panels": layout(),
-        "links": [{"title": "Connect relative resource usage", "type": "link", "url": "/d/connect-relative-usage",
-                   "icon": "dashboard", "keepTime": True, "includeVars": False, "targetBlank": False,
-                   "tags": [], "asDropdown": False, "tooltip": "Per-app share of memory and CPU (build_relative_dashboard.py)"}],
+        "links": [{"title": title, "type": "link", "url": f"/d/{uid}", "icon": "dashboard", "keepTime": True,
+                   "includeVars": False, "targetBlank": False, "tags": [], "asDropdown": False, "tooltip": tip}
+                  for title, uid, tip in (
+                      ("Connect relative resource usage", RELATIVE_UID,
+                       "Per-app share of memory and CPU, native vs external exporter (build_relative_dashboard.py)"),
+                      ("Connect native OTel per-app usage", NATIVE_UID,
+                       "Native-only per-app view with jobs, requests and coverage (build_native_dashboard.py)"))],
     }
 
 

@@ -27,6 +27,7 @@ every URL is loopback (`127.0.0.1`).
 | 5 Apps | Run. `--delete` (twice) and redeploy tested. |
 | 6 Dashboards | Run. Remove and reinstall tested for both. `connect-capacity` queries: 53 OK / 3 EMPTY / 0 ERROR before load, 55 OK / 1 EMPTY / 0 ERROR during it. `connect-relative-usage` (added after step 9): 21 OK / 0 EMPTY / 0 ERROR. |
 | 6a Burners | Run after step 9, so the sample run and reports include neither. `resource-burner`: deploy with `--only`, `--delete --only`, and redeploy tested. `fastapi-load-app`: delete and redeploy tested; keep-burn stop (twice) and start tested. |
+| 6b Native OTel cutover | Run on a rebuilt lab (2026-12-10, after a full step 7 run): collector config applied, the six `deploy.py` items and `fastapi-load-app` redeployed in place (same GUIDs). `native_coverage.py`: every running item native with `content_name` and `workload` labels, `nightly-batch` native through its renders, the only gap a static item, 0 bypass findings. Native and exporter readings agreed per app (RSS within 1 MiB, CPU within 0.05 cores). Collector apply, re-run and rollback, and the app cutover, re-run and rollback, were tested on throwaway items; rollback of the live items was not run. |
 | 7 Load | Smoke test and the full run with `--run-scenarios` started as written. The stop procedure is documented but not tested. The 9 phase annotations were pushed; their `--delete` is documented but not run. |
 | 8 Bundle, 9 Reports | Run. One bundle over the full 9-phase run; the 15 reports in `reports/` were generated from it (`claude-opus-5-5` at effort `medium`, Amazon Bedrock). The run predates the stale-job reap and `idle_timeout=3600` in `deploy.py` ([reports/README.md](reports/README.md#reading-caveats)). |
 
@@ -178,6 +179,9 @@ uv run --python /opt/python/3.12.11/bin/python3 deploy.py \
   (`rstudio-connect` by default).
 - Per app, `deploy.py` sets `min_processes=1`, `max_processes=1`, `idle_timeout=3600`,
   `max_conns_per_process` 50/50/4/50, plus `otel_enabled` and `metrics_collection_enabled`. It
+  sets the content environment `CONTENT_NAME` (the content name) and `WORKLOAD` (the tag
+  value), which the apps put on every span as `content.name` and `workload`
+  ([apps/README.md](apps/README.md#per-app-telemetry)). It
   creates the tag category `workload` with children `production` and `dev-test` and tags each
   item. It schedules `nightly-batch` every 15 min and writes `out/deployed.json`. It is
   idempotent; re-run with `--apps <name>` (or `--only <name>`) to redeploy one app. Without
@@ -311,7 +315,9 @@ jobs and 3.4 GB ([reports/README.md](reports/README.md#reading-caveats)).
      `rsconnect-python/` metadata is git-ignored.
    - PATCH `min_processes=1`, `max_processes=1`, `idle_timeout=3600`, `otel_enabled` and
      `metrics_collection_enabled`. Set the content environment to `OPENBLAS_NUM_THREADS=1` and
-     `OMP_NUM_THREADS=1`. Without them numpy's OpenBLAS burned 3.9 of the 4 vCPUs.
+     `OMP_NUM_THREADS=1`. Without them numpy's OpenBLAS burned 3.9 of the 4 vCPUs. Also set
+     `CONTENT_NAME` (its content name) and `WORKLOAD=load-test`, which its
+     `content.resource.sample` spans carry as `content.name` and `workload`.
    - Tag it `load-test` under the existing `workload` category. Only the child tag is
      created, never the category.
    - Kill its running app jobs so `min_processes=1` starts one process with the thread
@@ -357,6 +363,155 @@ More checks: [apps/README.md](apps/README.md#verify-resource-burner) and the exa
 [TEARDOWN.md step 0](TEARDOWN.md#0-remove-the-optional-burners), before the rest of the
 teardown. Redeploys get new GUIDs; the old ones stay as GUID-labeled span series for the
 Prometheus retention.
+
+## 6b. Native OTel cutover (host)
+
+Converts a running lab, built from an older copy of this folder, in place, so that every app's
+CPU and RAM reaches Prometheus by the native path only:
+
+```
+content process --OTLP--> Connect's own collector --[OTLPEndpoint]--> lab collector --> Prometheus
+ (spans with is_public=true,   (drops other spans,                       (span -> series with
+  content.name, workload)       strips is_public)                         content_name, workload)
+```
+
+plus Connect's own server metrics. Nothing depends on the exporter's `connect_content_*` series
+or on content that sends OTLP to the lab collector directly. A lab built from scratch with
+steps 2-6a of this copy is already native; run the cutover only to convert an older lab.
+GUIDs do not change, so `~/targets.json`, the keep-burn loop and the dashboards keep working.
+
+`infra/50-native-otel.sh` runs four steps:
+
+| Step | What it does |
+| --- | --- |
+| `a` collector | Validates `infra/obs/otelcol.yaml` with the running collector's image, backs up the live `/opt/capacity-lab/obs/otelcol.yaml`, writes the new file in place (same inode), then runs `docker compose up -d --force-recreate otelcol` and checks that OTLP/HTTP answers on `:4318` and that the container reads the new file. If the collector does not come up healthy, it writes the backup back and exits 1. |
+| `b` apps | For each app in `apps/out/deployed.json` (the five, plus `resource-burner` if recorded), FastAPI apps first and `nightly-batch` last, runs `deploy.py --apps <app>` with the recorded title prefix. That sets `CONTENT_NAME` and `WORKLOAD`, deploys the current bundle to the same GUID and reaps the stale worker. `nightly-batch` gets `--no-schedule` while it has a schedule, and the step then checks that the count did not change. Items with `TELEMETRY_DB` recorded keep it. |
+| `c` load app | Redeploys `fastapi-load-app` in place (`rsconnect deploy fastapi --guid`) from `~/fastapi-load-app`, sets `CONTENT_NAME=<its name>`, `WORKLOAD=<its workload tag>` and both `*_NUM_THREADS=1`, re-asserts its runtime settings, checks that `GET /` reports `otel_available` and the right `span_identity`, and makes sure the keep-burn loop runs and gets a 200. |
+| `d` verify | `infra/native_coverage.py --wait 300` (see Verify). |
+
+Guards, before every redeploy, one item at a time:
+
+- `MemAvailable` (from `/proc/meminfo`) must be at least `MIN_AVAIL_MB` (2560). For
+  `nightly-batch` the bar is that plus `BATCH_EXTRA_MB` (2560), because its redeploy renders it.
+- `nightly-batch` must not be rendering (no running job), and a notebook being redeployed must not
+  be rendering either.
+- The script polls every 10 s (`GUARD_POLL`) and gives up after 300 s (`GUARD_TIMEOUT`) with exit 3
+  and a message naming the item. Nothing was changed for that item, so re-run the same command:
+  finished items are skipped.
+- After each FastAPI redeploy it waits until exactly one app process runs and that process started
+  after the deploy. It stops older processes and waits for them to exit before it moves on.
+- Before calling `deploy.py`, it checks that `deploy.py`'s own lookup (content name = title prefix
+  plus app, owned by the key's user) returns exactly the GUID in `deployed.json`. It refuses
+  otherwise, because `deploy.py` picks its target by name, not by GUID. Afterwards it checks that
+  `deployed.json` still maps the app to that GUID.
+
+Idempotent: an item whose active bundle already holds the repo's files and whose content
+environment has `CONTENT_NAME` and `WORKLOAD` is skipped, as is an identical collector file.
+`--force` redoes them. The first run records the pre-cutover state in `~/native-otel-state`:
+`otelcol.yaml.pre-native`, a timestamped backup per apply, and `pre-native.tsv` (each item's
+pre-cutover bundle id and whether it already had `CONTENT_NAME`). Keep that directory until you no
+longer need the rollback.
+
+### Run
+
+From the workstation, re-sync this folder (step 1 `rsync`) and the load app's source, keeping
+the host's `rsconnect-python/` metadata:
+
+```bash
+rsync -a --exclude __pycache__ --exclude 'rsconnect-python/' \
+  ../examples/fastapi-load-app/ <host>:fastapi-load-app/
+```
+
+On the host:
+
+```bash
+bash ~/capacity-report/infra/50-native-otel.sh --dry-run        # plan: collector diff, items to redeploy, target checks
+mkdir -p -m 700 ~/native-otel-state
+setsid nohup bash ~/capacity-report/infra/50-native-otel.sh \
+  > ~/native-otel-state/cutover.log 2>&1 < /dev/null &          # about 5 min on the lab; survives an SSH drop
+tail -f ~/native-otel-state/cutover.log
+```
+
+- `--steps a,b,c,d` picks steps, and `--only <app>[,<app>]` limits step `b`.
+- `NATIVE_EXCLUDE='<regex>'` (or `NATIVE_INCLUDE`) scopes the step `d` verifier by content name,
+  for example to leave out content that another procedure converts.
+- The other knobs are listed in the script header (`--help`).
+- Each redeploy restarts that app, so in-memory caches start empty, and a `/burn` call of the
+  keep-burn loop that is in flight during the `fastapi-load-app` restart fails once.
+
+### Verify
+
+`infra/native_coverage.py` (stdlib only, read-only) checks every content item that has a running
+process:
+
+```bash
+python3 ~/capacity-report/infra/native_coverage.py                       # exit 0 pass, 1 gaps, 2 error
+python3 ~/capacity-report/infra/native_coverage.py --compare-exporter    # + exporter values, labelled EXTERNAL
+```
+
+- **Native series.** `content_memory_rss_bytes` and `content_cpu_{user,system}_seconds` from the
+  running job (matched on `job_key`), seen within `--window` (3 min), with `content_name` equal to
+  the Connect name and `workload` equal to the item's `workload` tag. At least one Connect-native
+  per-content series must exist within 24 h: `job_completion_total` or `job_duration_seconds_count`,
+  or server spanmetrics under `service_name="posit-connect"`.
+- **Rendered content** is judged by the series of its renders within `--render-lookback` (1 h). It
+  shows `NATIVE (last render)` when they carry both labels, and `EXPECTED GAP` when it has no
+  content spans at all. Static content has no process and is always an expected gap.
+- **Bypass checks:**
+  - Spans in Tempo that still carry `is_public`. Connect deletes the attribute before it forwards
+    a span, so such a span reached the collector some other way.
+  - Series under a `posit-connect-content-*` service name without `content_guid`. Connect drops
+    content metrics before the `[OTLPEndpoint]`, and span-derived series always carry
+    `content_guid`.
+  - A running process whose OTLP endpoint is `:4317`/`:4318` instead of Connect's own collector.
+    This reads `/proc/<pid>/environ` with `sudo -n`, keeps only the OTLP endpoint, `CONTENT_NAME`
+    and `WORKLOAD`, and prints only host:port.
+  - `OTEL_EXPORTER_OTLP_*` set in an item's content environment.
+- Output names content items only. GUIDs (`--show-guids`), job keys and the API key are never
+  printed.
+
+Expected result after the cutover: every running app `NATIVE` with `name lbl ok` and `wl lbl ok`,
+the static site an `EXPECTED GAP`, all four bypass checks `ok`, and `SUMMARY: ... -> PASS`. On the
+lab (2026-12-10, Connect 2026.11.1) the cutover took about 5 min. The step `d` verifier passed on
+its first try, and `--compare-exporter` gave this, 5 min later:
+
+```
+content                    mode            workload tag procs  rss MiB    cpu name lbl wl lbl   connect-native  verdict
+fastapi-load-app           python-fastapi  load-test      1/1     1262   0.79       ok     ok   jobs=4 spans=9  NATIVE
+geo-svc                    python-fastapi  production     1/1      499   0.00       ok     ok   jobs=4 spans=8  NATIVE
+lookup-svc                 python-fastapi  production     1/1     1628   0.00       ok     ok   jobs=4 spans=8  NATIVE
+resource-burner            python-fastapi  analytics      1/1     1618   1.03       ok     ok   jobs=4 spans=8  NATIVE
+sandbox-dev                python-fastapi  dev-test       1/1       75   0.01       ok     ok   jobs=4 spans=8  NATIVE
+search-svc                 python-fastapi  production     1/1      403   0.00       ok     ok   jobs=4 spans=8  NATIVE
+NOT RUNNING
+nightly-batch              jupyter-static  production    jobs=2 spans=10  NATIVE (last render): native series from 2 render(s) in the last 1h
+prompt-driven_capacity_rep static          -              jobs=0 spans=0  EXPECTED GAP: static: no process to measure
+BYPASS CHECKS: traces 0, metrics 0, process env 0, content env 0 (all ok)
+EXTERNAL COMPARISON (exporter, not native): rss within 1 MiB for every app; cpu fastapi-load-app 0.79 vs 0.83, resource-burner 1.03 vs 1.00
+```
+
+After the cutover each app ran one process, `nightly-batch` still had exactly one schedule, and
+the keep-burn loop kept answering `200` every 60 s.
+
+### Rollback
+
+```bash
+bash ~/capacity-report/infra/50-native-otel.sh --rollback                   # c, b, a: everything
+bash ~/capacity-report/infra/50-native-otel.sh --rollback --steps a         # collector only
+bash ~/capacity-report/infra/50-native-otel.sh --rollback --steps b --only geo-svc
+```
+
+- `a`: writes `otelcol.yaml.pre-native` back in place and recreates `otelcol`.
+- `b`, `c`: re-deploy each item's recorded pre-cutover bundle
+  (`POST /__api__/v1/content/{guid}/deploy`). They remove `CONTENT_NAME` and `WORKLOAD` (a PATCH
+  with `"value": null`) unless the item had them before, and reap to one process. For the load
+  app they also check the keep-burn loop.
+- The rollback uses the same guards and skips items already back on their recorded bundle.
+- `deploy.py`'s `out/deployed.json` keeps the newer `env_names`, which is cosmetic.
+
+Check: `native_coverage.py` reports `content_name`/`workload label missing` again for the rolled-back
+apps (the old `labcommon` sets neither), and `GET /__api__/v1/content/{guid}` shows the recorded
+`bundle_id`.
 
 ## 7. Load run with scenarios (host)
 
@@ -516,20 +671,38 @@ back a single step.
 
 ## Known limits to state in the demo
 
-- `nightly-batch` (rendered Jupyter) gets **no content spans**. On the single-host lab (2026.11.1,
-  local execution), spanmetrics carry its GUID only on Connect's own server spans
-  (`schedule.render`, `report.execute`, `report.process.start`, `native.job.start`), and there is
-  no `content_memory_rss_bytes` series for it. The same happened on 2026.11.1 with Kubernetes
-  execution, where the render environment had no OTel packages, and the Posit docs don't say
-  whether renders are instrumented. Its CPU and RAM come only from the exporter's `/proc`
-  subtree, and Connect's own per-job number undercounts it.
+- **Connect does not instrument renders.** On 2026.11.1 a Jupyter render job gets the same
+  content OTel environment as an app (`OTEL_EXPORTER_OTLP_ENDPOINT` pointing at Connect's
+  embedded collector, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` with `content.guid` and
+  `job.key`), but no OTel SDK: only the app entry point puts Connect's SDK on `PYTHONPATH`, the
+  render entry point does not. A render that ships nothing therefore emits no content spans,
+  which is what `nightly-batch` did until it shipped `opentelemetry-sdk` and
+  `opentelemetry-exporter-otlp-proto-http` in its `requirements.txt`. labcommon now configures
+  that SDK from Connect's environment, so the render's spans go to Connect's embedded collector
+  and Connect forwards the `is_public` ones like an app's. Verified on a throwaway copy: the
+  render reported `otel_mode='bundle-sdk'`, and its `content.resource.sample` and
+  `telemetry.write` spans reached Tempo with Connect's resource attributes plus `content.name`
+  and `workload`. Its span series exist only while a render runs (about 90 s every 15 min).
+  Other rendered content (Quarto, R Markdown, a notebook without the SDK) still emits nothing,
+  and the render's `nbconvert` parent is outside the kernel's process subtree, so the exporter's
+  `/proc` subtree stays the complete view of a render.
 - `requests_rejected_total` exists only after the first rejection. Until then, `load_summary` and
   `load/out/requests.csv` hold the 503 evidence. Once the series exists, its counter carries
   over from earlier activity: on the lab, `rejection_reason="capacity"` already stood at 39 from
   content tested before the five apps were deployed. Read rejections for a run as `increase()`
   over the run window, not as the raw value.
-- Content spans carry `content.guid`, not the content name. The bundle's `content` inventory and
-  the dashboard's join to `connect_content_processes` supply the names.
+- Connect puts `content.guid` and `job.key` on content spans, never the content name or a tag.
+  The lab apps add `content.name` and `workload` as span attributes from `CONTENT_NAME` /
+  `WORKLOAD`, which `deploy.py` (and the `fastapi-load-app` README) set in each item's content
+  environment, so the span-derived series carry `content_name` and `workload` labels. They are
+  only as current as those variables: a renamed or retagged item keeps the old values until
+  the variables are updated. Content that does not set them has neither label, and the
+  bundle's `content` inventory or a join to `connect_content_processes` has to supply its name.
+- Span-derived CPU and memory (`content_cpu_*_seconds`, `content_memory_rss_bytes`) are measured
+  by the content process itself over its process subtree (itself plus live descendants, and
+  reaped children through `cutime`/`cstime`), like the exporter's `/proc` subtree. They exist
+  only while the content runs and has Traces on, and a process that is not under the
+  labcommon process (for example a render's `nbconvert` parent of the kernel) is not counted.
 - Observed in the lab, not documented: on 2026.11.1 a deploy left the worker it started during
   the deploy running next to the live process until `idle_timeout`, so for up to an hour the
   item's RSS and CPU read double. `deploy.py` stops the older job after every FastAPI deploy.

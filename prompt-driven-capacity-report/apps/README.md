@@ -11,15 +11,48 @@ The five core apps, which `deploy.py` deploys by default, plus one opt-in app:
 | `nightly-batch` | Jupyter notebook | Scheduled render every 15 min | n/a | production |
 | `resource-burner` (opt-in) | FastAPI | Flat load: holds `BURN_MB` (default 1536) resident and burns `BURN_CORES` (default 1.0) in child workers; retune live with `/burn?cores=&mb=` | 10 | analytics |
 
-All six import `_shared/labcommon.py`. It provides custom spans (`is_public=True`), the 15 s
-`content.resource.sample` span, the SQLite side-write writer (`TELEMETRY_DB`), and,
-for the four core FastAPI apps, the `/healthz`, `/search`, `/stats` and `/hog` endpoints
-(`resource-burner` defines its own `/healthz`, `/stats` and `/burn`). `deploy.py`
+All six import `_shared/labcommon.py`. It provides the SQLite side-write writer
+(`TELEMETRY_DB`), and, for the four core FastAPI apps, the `/healthz`, `/search`, `/stats` and
+`/hog` endpoints (`resource-burner` defines its own `/healthz`, `/stats` and `/burn`). `deploy.py`
 runs `sync_shared.py`, which copies the module into each app directory, because Connect bundles
 are per directory. `python3 sync_shared.py --check` exits 1 if a copy is stale.
 
+### Per-app telemetry
+
+labcommon implements the technique in
+[otel-content-export](../../otel-content-export/README.md): custom spans with `is_public=true`,
+which Connect forwards to its `[OTLPEndpoint]`, including the 15 s `content.resource.sample`
+span with that README's attribute names (`content.memory.rss_bytes`,
+`content.cpu.user_seconds`, `content.cpu.system_seconds`, `content.process.num_threads`;
+the lab adds `content.process.count`, `cache.size_bytes` and `cache.entries`). On top of that,
+every lab span carries:
+
+| Span attribute | From (content environment) | Set by `deploy.py` to |
+| --- | --- | --- |
+| `content.name` | `CONTENT_NAME` | the Connect content name (the app key, without `--title-prefix`) |
+| `workload` | `WORKLOAD` | the app's `workload` value in `APPS` (the same value as its tag) |
+
+Connect injects `CONNECT_CONTENT_GUID` and `CONNECT_CONTENT_JOB_KEY` into every content
+process, but nothing with the content name or its tags, and the span resource attributes it
+sets (`content.guid`, `job.key`, `content.id`) carry neither. A variable that is unset is left
+off the spans. `/healthz` shows what a process got as `span_identity`. The collector
+(`infra/obs/otelcol.yaml`) turns both into the Prometheus labels `content_name` and `workload`
+on every span-derived series (`content_memory_rss_bytes`, `content_cpu_user_seconds`,
+`content_cpu_system_seconds`, `cache_size_bytes`, `cache_requests_total`,
+`search_duration_milliseconds_*`, `traces_span_metrics_*`).
+
+The CPU, RSS and thread figures are totals over the content's process subtree: the process
+running labcommon plus every live descendant, found by walking the ppid links in
+`/proc/*/stat` (the exporter's technique). CPU adds each member's own and reaped-children
+time (`utime`+`cutime`, `stime`+`cstime`), so a child that exits stays counted and nothing
+counts twice. For a single-process app the values equal otel-content-export's `/proc/self`
+reading. `content.process.count` is the subtree size, so `resource-burner`'s CPU workers
+(child processes) count toward its span CPU. A descendant reparented out of the subtree (an
+orphan) drops out, as it does for the exporter.
+
 A second burner, [`fastapi-load-app`](../../examples/fastapi-load-app/README.md) (`workload:
-load-test`), lives outside this folder and is not managed by `deploy.py`. See
+load-test`), lives outside this folder and is not managed by `deploy.py`. It carries its own
+copy of labcommon, which `sync_shared.py` keeps in sync in a repo checkout. See
 [INTEGRATION.md step 6a](../INTEGRATION.md#6a-optional-the-two-burners-host).
 
 ## Deploy
@@ -50,8 +83,13 @@ uv run --python /opt/python/3.12.11/bin/python3 deploy.py \
   2026.11.1 the worker started during the deploy (served under `/content/<guid>/_bundleN`)
   stayed up next to the live process until `idle_timeout`, so the item's RSS and CPU read
   double for up to an hour after a deploy.
+- Every app gets `CONTENT_NAME` and `WORKLOAD` through the content environment API, before the
+  bundle deploy, so every process the deploy starts has them. On 2026.11.1 Connect also
+  restarts an item's processes itself when an environment PATCH adds, changes or removes a
+  variable; a re-run with unchanged values restarts nothing.
 - `--env KEY=VAL` (repeatable) is set on every app through the content environment API, so the
-  value stays off argv. `--app-env APP:KEY=VAL` sets it for one app.
+  value stays off argv. `--app-env APP:KEY=VAL` sets it for one app. Both can override
+  `CONTENT_NAME` and `WORKLOAD`.
 - Without `TELEMETRY_DB`, each process writes to its own private `$TMPDIR` (Connect's sandbox).
   The shared directory must belong to the content run-as user (`rstudio-connect` by default).
 - Do **not** pass `--title-prefix` for the lab. The dashboard and the reports use the bare names.
@@ -88,14 +126,17 @@ EOF
 #   FastAPI apps: [True, True, 1, 1, 3600, 50|50|4|50]; tags production (sandbox-dev: dev-test)
 #   nightly-batch: otel and metrics True; schedules: [('minute', {'N': 15}, True)]
 G=$(python3 -c 'import json;print([i["guid"] for i in json.load(open("out/deployed.json"))["items"] if i["app"]=="search-svc" and not i.get("deleted")][0])')
-api "$CONNECT_SERVER/content/$G/healthz"; echo       # "otel_available": true
+api "$CONNECT_SERVER/content/$G/healthz"; echo       # "otel_available": true, "span_identity": {"content.name": "search-svc", "workload": "production"}
 api -o /dev/null -w 'search %{http_code}\n' "$CONNECT_SERVER/content/$G/search?q=a&size_mb=8"   # 200
 sudo ls -l /srv/capacity-lab-telemetry                                                         # telemetry.sqlite
 ```
 
 After about a minute, `bash ~/capacity-report/infra/40-verify.sh` should show the span-derived
-series (`content_memory_rss_bytes`, `cache_size_bytes`, ...) for the four FastAPI apps. Expect
-none for `nightly-batch`: rendered content emits no content spans. The exporter's
+series (`content_memory_rss_bytes`, `cache_size_bytes`, ...) for the four FastAPI apps.
+`nightly-batch` has them only while it renders (about 90 s every 15 min): Connect injects no
+OTel SDK into renders, so the bundle ships one (`requirements.txt`) and labcommon configures it
+from the OTel environment Connect does set, which sends the spans through Connect's own
+collector. Its rendered output prints `otel_mode='bundle-sdk'` when that worked. The exporter's
 `connect_content_rss_bytes` should carry the right `workload` label for every running app.
 
 ## Rollback

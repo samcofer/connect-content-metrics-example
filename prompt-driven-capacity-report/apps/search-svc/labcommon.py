@@ -4,13 +4,25 @@ Canonical copy: apps/_shared/labcommon.py. Connect bundles are per directory, so
 every app directory carries an identical copy. After editing this file run
 `python apps/sync_shared.py` (deploy.py also syncs before every deploy).
 
-Telemetry follows the otel-content-export pattern: custom spans from the
-"lab.content" tracer, every span carrying is_public=True so Connect forwards it
-to the external OTLP endpoint. The opentelemetry import is guarded: Connect
-injects the SDK only when Traces are enabled for the content item, and the app
-must still run without it.
+Telemetry implements the technique in ../../otel-content-export/README.md: custom
+spans from the "lab.content" tracer, every one carrying is_public=True so Connect
+forwards it to its [OTLPEndpoint]. content.resource.sample keeps that README's
+span name and attribute names; its CPU, RSS and thread figures are totals over the
+process subtree (this process and its live descendants, see self_resource()), which
+equal that README's /proc/self values for a single-process app, and it adds
+content.process.count. Every lab span also carries content.name and
+workload, read from CONTENT_NAME / WORKLOAD in the content environment (deploy.py
+sets both). Connect injects CONNECT_CONTENT_GUID but nothing with the content
+name or its tags, and the resource attributes it sets (content.guid, job.key)
+carry no name either. The opentelemetry import is guarded: Connect injects the
+SDK into apps only when Traces are enabled for the content item, and the app must
+still run without it. Rendered content gets no injected SDK at all; see
+_setup_otel() for how nightly-batch (which ships the SDK) still sends its spans
+through Connect's own collector. OTEL_MODE says which path a process took.
 
 Environment knobs:
+  CONTENT_NAME                content.name span attribute (deploy.py: the Connect content name)
+  WORKLOAD                    workload span attribute (deploy.py: the item's "workload" tag)
   TELEMETRY_DB                SQLite file for the per-request side write (default $TMPDIR/telemetry.sqlite)
   TELEMETRY_EXTRA_LATENCY_MS  artificial delay added inside each telemetry write (default 0)
   RESOURCE_SAMPLE_SECONDS     content.resource.sample interval (default 15)
@@ -32,20 +44,64 @@ import time
 from collections import OrderedDict
 from typing import Callable, Iterator, Optional, Tuple
 
-try:  # Connect injects the SDK when Traces are enabled; the API alone is a no-op.
-    from opentelemetry import trace
-    from opentelemetry.trace import SpanKind
+# ---------------------------------------------------------------- otel setup
 
-    _tracer = trace.get_tracer("lab.content")
-    OTEL = True
-except Exception:  # noqa: BLE001 - telemetry simply off
-    trace = None
-    SpanKind = None
+
+def connect_otlp_endpoint() -> str:
+    """The OTLP endpoint Connect sets for this content (its embedded collector), or ''."""
+    return (os.environ.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
+            or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT") or "")
+
+
+def _setup_otel():
+    """Return (trace, SpanKind, tracer, mode).
+
+    Apps (run_app.py) get Connect's SDK baseline on PYTHONPATH, which configures the
+    tracer provider before this module loads: mode "connect". Rendered content
+    (build_report.py) gets the same OTEL_* environment but no SDK, so with nothing else
+    the API is a no-op. If the bundle ships opentelemetry-sdk (nightly-batch does), set
+    up a provider from that environment: the exporter reads Connect's endpoint, and the
+    resource reads Connect's OTEL_SERVICE_NAME / OTEL_RESOURCE_ATTRIBUTES, so the spans
+    take the same path into Connect's collector as an app's: mode "bundle-sdk".
+    """
+    try:
+        from opentelemetry import trace as api
+        from opentelemetry.trace import SpanKind as kind
+    except Exception:  # noqa: BLE001 - telemetry simply off
+        return None, None, None, "off: no opentelemetry package"
+    mode = "connect"
+    if isinstance(api.get_tracer_provider(), api.ProxyTracerProvider):
+        if not connect_otlp_endpoint():
+            mode = "off: no OTLP endpoint from Connect (Traces off for this item?)"
+        else:
+            try:
+                from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+                from opentelemetry.sdk.trace import TracerProvider
+                from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+                provider = TracerProvider()
+                provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+                api.set_tracer_provider(provider)
+                mode = "bundle-sdk"
+            except Exception as exc:  # noqa: BLE001
+                mode = f"off: no SDK ({type(exc).__name__})"
+    return api, kind, api.get_tracer("lab.content"), mode
+
+
+trace, SpanKind, _tracer, OTEL_MODE = _setup_otel()
+OTEL = not OTEL_MODE.startswith("off")
+if not OTEL:
     _tracer = None
-    OTEL = False
 
 MIB = 1024 * 1024
 CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+PAGE_SIZE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+
+# Identity of this content item, as span attributes. Empty variables are left off the
+# spans (the collector treats both labels as optional) rather than guessed.
+CONTENT_NAME = os.environ.get("CONTENT_NAME", "").strip()
+WORKLOAD = os.environ.get("WORKLOAD", "").strip()
+IDENTITY = {k: v for k, v in (("content.name", CONTENT_NAME), ("workload", WORKLOAD)) if v}
 
 
 # ---------------------------------------------------------------- spans
@@ -58,12 +114,17 @@ class _NullSpan:
 
 @contextlib.contextmanager
 def lab_span(name: str, attrs: Optional[dict] = None) -> Iterator[object]:
-    """Custom span with is_public=True (opts into Connect's external pipeline)."""
+    """Custom span with is_public=True (opts into Connect's external pipeline).
+
+    Also sets content.name and workload (IDENTITY) on every span.
+    """
     if _tracer is None:
         yield _NullSpan()
         return
     with _tracer.start_as_current_span(name, kind=SpanKind.INTERNAL) as span:
         span.set_attribute("is_public", True)
+        for key, value in IDENTITY.items():
+            span.set_attribute(key, value)
         for key, value in (attrs or {}).items():
             span.set_attribute(key, value)
         yield span
@@ -85,26 +146,85 @@ def flush_spans(timeout_ms: int = 10000) -> None:
 # ---------------------------------------------------------------- /proc
 
 
-def self_resource() -> dict:
-    """This process's CPU seconds, RSS bytes and thread count from /proc/self."""
-    out = {"cpu_user_seconds": 0.0, "cpu_system_seconds": 0.0, "rss_bytes": 0, "num_threads": 0}
+def _stat_fields(path: str) -> list:
+    """Fields 3.. of a /proc/<pid>/stat file (comm, field 2, may contain spaces/parens)."""
+    with open(path) as fh:
+        data = fh.read()
+    return data[data.rfind(")") + 2:].split()
+
+
+def _subtree(root: int) -> dict:
+    """{pid: stat fields} for `root` and its live descendants (walks /proc/*/stat ppid links,
+    as exporter/content_exporter.py subtree() does)."""
+    table: dict = {}
     try:
-        with open("/proc/self/stat") as fh:
-            data = fh.read()
-        after = data[data.rfind(")") + 2:].split()
-        out["cpu_user_seconds"] = int(after[11]) / CLK_TCK
-        out["cpu_system_seconds"] = int(after[12]) / CLK_TCK
-        out["num_threads"] = int(after[17])
-    except (OSError, ValueError, IndexError):
-        pass
+        entries = os.listdir("/proc")
+    except OSError:
+        entries = []
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            table[int(entry)] = _stat_fields(f"/proc/{entry}/stat")
+        except (OSError, ValueError):
+            continue  # exited between listdir and open
+    kids: dict = {}
+    for pid, f in table.items():
+        try:
+            kids.setdefault(int(f[1]), []).append(pid)  # field 4: ppid
+        except (ValueError, IndexError):
+            continue
+    if root not in table:
+        try:
+            table[root] = _stat_fields("/proc/self/stat")
+        except (OSError, ValueError):
+            return {}
+    out, stack = {}, [root]
+    while stack:
+        pid = stack.pop()
+        if pid in out or pid not in table:
+            continue
+        out[pid] = table[pid]
+        stack.extend(kids.get(pid, []))
+    return out
+
+
+def self_resource() -> dict:
+    """CPU seconds, RSS bytes, thread and process count of this process plus its descendants.
+
+    Totals over the process subtree: this process and every live descendant. CPU adds each
+    member's utime/stime and cutime/cstime (its reaped children), so a live process counts
+    through its own fields and a reaped one through its parent's, never twice. For a process
+    that never started a child this is exactly otel-content-export's /proc/self reading. A
+    descendant reparented away from the subtree (an orphan) drops out of it.
+    """
+    out = {"cpu_user_seconds": 0.0, "cpu_system_seconds": 0.0, "rss_bytes": 0,
+           "num_threads": 0, "process_count": 0}
+    me = os.getpid()
+    utime = stime = threads = child_rss_pages = 0
+    for pid, f in _subtree(me).items():
+        try:
+            utime += int(f[11]) + int(f[13])    # fields 14 utime + 16 cutime
+            stime += int(f[12]) + int(f[14])    # fields 15 stime + 17 cstime
+            threads += int(f[17])               # field 20 num_threads
+            if pid != me:
+                child_rss_pages += int(f[21])   # field 24 rss (pages)
+            out["process_count"] += 1
+        except (ValueError, IndexError):
+            continue
+    out["cpu_user_seconds"] = utime / CLK_TCK
+    out["cpu_system_seconds"] = stime / CLK_TCK
+    out["num_threads"] = threads
+    self_rss = 0
     try:
         with open("/proc/self/status") as fh:
             for line in fh:
                 if line.startswith("VmRSS:"):
-                    out["rss_bytes"] = int(line.split()[1]) * 1024
+                    self_rss = int(line.split()[1]) * 1024
                     break
     except OSError:
         pass
+    out["rss_bytes"] = self_rss + child_rss_pages * PAGE_SIZE
     return out
 
 
@@ -138,6 +258,7 @@ def emit_resource_sample(cache_stats: Callable[[], Tuple[int, int]]) -> dict:
         "content.cpu.user_seconds": float(res["cpu_user_seconds"]),
         "content.cpu.system_seconds": float(res["cpu_system_seconds"]),
         "content.process.num_threads": int(res["num_threads"]),
+        "content.process.count": int(res["process_count"]),
         "cache.size_bytes": int(size),
         "cache.entries": int(entries),
     }):
@@ -349,7 +470,8 @@ def build_app(service: str, cache, dataset: Optional[list] = None,
 
     def info() -> dict:
         return {"service": service, "workload": workload, "cache_policy": cache.policy,
-                "otel_available": OTEL, "otel_service_name": os.environ.get("OTEL_SERVICE_NAME")}
+                "otel_available": OTEL, "otel_mode": OTEL_MODE,
+                "otel_service_name": os.environ.get("OTEL_SERVICE_NAME"), "span_identity": IDENTITY}
 
     @app.get("/")
     def root():

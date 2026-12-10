@@ -19,7 +19,9 @@ removes any workload child tag (e.g. "analytics") that no remaining content uses
 Per app it: creates (or reuses, by name) the content item, PATCHes runtime settings
 (min/max processes, max_conns_per_process, idle_timeout) plus otel_enabled and
 metrics_collection_enabled BEFORE the first bundle so the first process starts with
-Traces on, deploys the bundle with rsconnect-python (--guid), tags it
+Traces on, sets the content environment CONTENT_NAME (the content name) and WORKLOAD
+(the workload tag value) that labcommon puts on every span as content.name and
+workload, deploys the bundle with rsconnect-python (--guid), tags it
 "workload: production|dev-test|analytics", schedules nightly-batch every 15 minutes (posit-sdk
 content.schedule, the experimental schedule API), and writes out/deployed.json.
 
@@ -196,19 +198,24 @@ def deploy(args) -> int:
         rec = {"app": app, "guid": guid, "name": item["name"], "title": title}
         save(state, rec)  # recorded before anything can fail, so --delete can clean up
         c.req("PATCH", f"v1/content/{guid}", json=settings_for(spec))
-        env = {**global_env, **parse_env(a.split(":", 1)[1] for a in (args.app_env or [])
-                                         if a.split(":", 1)[0] == app)}
-        if env:  # set via the content API (keeps values off argv); retried because a
-            # just-created item intermittently returned 500 here on 2026.11.1
-            for attempt in range(6):
-                try:
-                    c.req("PATCH", f"v1/content/{guid}/environment",
-                          json=[{"name": k, "value": v} for k, v in env.items()])
-                    break
-                except RuntimeError:
-                    if attempt == 5:
-                        raise
-                    time.sleep(3)
+        # CONTENT_NAME / WORKLOAD become the content.name / workload span attributes
+        # (labcommon). Set before the bundle, so every process the deploy starts has them.
+        # Connect 2026.11.1 also restarts the item's processes itself whenever this PATCH
+        # adds, changes or removes a variable (an unchanged re-run restarts nothing).
+        env = {"CONTENT_NAME": item["name"], "WORKLOAD": spec["workload"], **global_env,
+               **parse_env(a.split(":", 1)[1] for a in (args.app_env or [])
+                           if a.split(":", 1)[0] == app)}
+        # Set via the content API (keeps values off argv); retried because a
+        # just-created item intermittently returned 500 here on 2026.11.1.
+        for attempt in range(6):
+            try:
+                c.req("PATCH", f"v1/content/{guid}/environment",
+                      json=[{"name": k, "value": v} for k, v in env.items()])
+                break
+            except RuntimeError:
+                if attempt == 5:
+                    raise
+                time.sleep(3)
         rsconnect_deploy(app, spec, guid, title, args)
         c.req("PATCH", f"v1/content/{guid}", json=settings_for(spec))  # re-assert after deploy
         if spec["kind"] == "fastapi" and RUNTIME["max_processes"] == 1:

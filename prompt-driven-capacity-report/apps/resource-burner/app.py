@@ -11,7 +11,9 @@ Environment knobs:
   BURN_MB     resident memory held by the app process (default 1536)
   BURN_CORES  CPU cores burned by child worker processes (default 1.0; fractions are
               duty-cycled, e.g. 1.5 -> two workers at 75%)
-Plus the labcommon knobs (RESOURCE_SAMPLE_SECONDS).
+Plus the labcommon knobs (RESOURCE_SAMPLE_SECONDS, CONTENT_NAME, WORKLOAD). labcommon's
+content.resource.sample totals the app process and its live descendants, so the CPU
+workers count toward the span's CPU seconds, as they do in the exporter.
 
 Endpoints: GET /healthz, GET /stats, GET /burn?cores=&mb= (retune live; either is optional).
 """
@@ -27,7 +29,8 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 
-from labcommon import OTEL, build_dataset, lab_span, self_resource, start_resource_sampler
+from labcommon import (IDENTITY, OTEL, OTEL_MODE, build_dataset, lab_span, self_resource,
+                       start_resource_sampler)
 
 SERVICE = "resource-burner"
 MAX_MB = 32768
@@ -112,8 +115,8 @@ app = FastAPI(title=f"{SERVICE} (capacity-report stand-in)")
 
 
 def info() -> dict:
-    return {"service": SERVICE, "workload": "analytics", "otel_available": OTEL,
-            "otel_service_name": os.environ.get("OTEL_SERVICE_NAME")}
+    return {"service": SERVICE, "workload": "analytics", "otel_available": OTEL, "otel_mode": OTEL_MODE,
+            "otel_service_name": os.environ.get("OTEL_SERVICE_NAME"), "span_identity": IDENTITY}
 
 
 @app.get("/")

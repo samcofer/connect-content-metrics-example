@@ -113,10 +113,12 @@ Full commands, checks and expected output are in [INTEGRATION.md](INTEGRATION.md
 - **Every content item needs `otel_enabled=true`** (default false), or it emits no spans even
   with `[OpenTelemetry] Enabled = true`. `deploy.py` sets it, and `infra/30-enable-content-otel.sh`
   sets it for other content.
-- **Rendered Jupyter content got no OTel instrumentation.** `nightly-batch` shows up only on
-  Connect's own server spans (`schedule.render`, `report.execute`, `report.process.start`,
-  `native.job.start`). It has no content spans and no `content_memory_rss_bytes` series, so its
-  CPU and RAM come only from the exporter's `/proc` subtree.
+- **Connect gives renders the OTel environment but no OTel SDK.** On 2026.11.1 only apps get
+  Connect's injected SDK, so rendered content emits no content spans on its own.
+  `nightly-batch` ships `opentelemetry-sdk` in its `requirements.txt`, and labcommon configures
+  it from the environment Connect sets, so its spans still go through Connect's collector and
+  out of the `[OTLPEndpoint]` (verified on a throwaway copy). Other rendered content does not
+  self-report; the exporter's `/proc` subtree covers it.
 - **Rejections**: requests over `max_conns_per_process` (4 on `lookup-svc`) return HTTP 503.
   Connect's `requests_rejected_total` exists only after the first rejection, and its counter
   carries over from earlier activity. Until it exists, `load/out/requests.csv` and the bundle's
@@ -126,8 +128,13 @@ Full commands, checks and expected output are in [INTEGRATION.md](INTEGRATION.md
   `:3232` scrape (`job="connect"`). The dashboard's `connect_job` variable and the bundle's
   `--connect-selector` (default `service_name="posit-connect"`) each pick one copy.
 - The exporter uses Connect's internal `GET /__api__/metrics/procs` and falls back to the
-  documented `GET /__api__/v1/system/processes` (2026.11.0+). Content spans carry
-  `content.guid`, not the name, so names come from the Connect API join.
+  documented `GET /__api__/v1/system/processes` (2026.11.0+).
+- **Content name and `workload` on spans come from the content, not from Connect.** Connect
+  stamps content spans with `content.guid` and `job.key` only. The lab apps add
+  `content.name` and `workload` span attributes from the `CONTENT_NAME` and `WORKLOAD`
+  content environment variables, which `apps/deploy.py` sets, and the collector turns them
+  into `content_name` and `workload` labels. Rename or retag an item and those labels keep
+  the old values until the variables are updated.
 - Deleted content stays visible in the span history for the Prometheus retention (7 days), as
   GUID-labeled series.
 - **Stale deploy-time worker (observed in the lab, not documented behavior).** On 2026.11.1 a

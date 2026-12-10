@@ -1,0 +1,4812 @@
+{
+  "uid": "connect-native-otel",
+  "title": "Connect native OTel per-app usage",
+  "description": "Per-app CPU / RAM and per-workload shares on one Posit Connect host from Connect's native OpenTelemetry only (server OTLP metrics + content spans Connect forwards). Every panel description names the Datadog equivalent.",
+  "tags": [
+    "posit-connect",
+    "capacity",
+    "telemetry-lab",
+    "otel-native"
+  ],
+  "timezone": "utc",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 41,
+  "version": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "prom",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": [],
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "workload",
+        "label": "Workload (span attribute)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${prom}"
+        },
+        "definition": "query_result(group by (workload) ((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\")))",
+        "query": {
+          "query": "query_result(group by (workload) ((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\")))",
+          "refId": "workload-var",
+          "qryType": 3
+        },
+        "refresh": 2,
+        "sort": 1,
+        "regex": "/workload=\"([^\"]+)\"/",
+        "hide": 0,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "content_name",
+        "label": "Content",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${prom}"
+        },
+        "definition": "query_result(group by (content_name) (label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\") and on (keep_wl) label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\")))",
+        "query": {
+          "query": "query_result(group by (content_name) (label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((group by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range])) or group by (content_guid) (job_completion_total{content_guid!=\"\"}) or group by (content_guid) (traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"})), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\") and on (keep_wl) label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\")))",
+          "refId": "content_name-var",
+          "qryType": 3
+        },
+        "refresh": 2,
+        "sort": 1,
+        "regex": "/content_name=\"([^\"]+)\"/",
+        "hide": 0,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "connect_job",
+        "label": "Connect metrics source (scrape job)",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${prom}"
+        },
+        "definition": "label_values(job_completion_total, job)",
+        "query": {
+          "query": "label_values(job_completion_total, job)",
+          "refId": "connect_job-var",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "sort": 1,
+        "regex": "",
+        "hide": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "job_window",
+        "label": "Job rate window",
+        "type": "custom",
+        "query": "15m,30m,1h,3h",
+        "current": {
+          "selected": true,
+          "text": "30m",
+          "value": "30m"
+        },
+        "hide": 0,
+        "multi": false,
+        "includeAll": false,
+        "options": [
+          {
+            "selected": false,
+            "text": "15m",
+            "value": "15m"
+          },
+          {
+            "selected": true,
+            "text": "30m",
+            "value": "30m"
+          },
+          {
+            "selected": false,
+            "text": "1h",
+            "value": "1h"
+          },
+          {
+            "selected": false,
+            "text": "3h",
+            "value": "3h"
+          }
+        ]
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "text",
+      "title": "What 'native' means here",
+      "options": {
+        "mode": "markdown",
+        "content": "\n**Native only.** Every panel reads Posit Connect's own OpenTelemetry: Connect server metrics over OTLP\n(`job.completion`, `job.duration`, `content.count`, carrying `content.name`) and metrics the collector\nderives from spans: Connect's server spans, and the `content.resource.sample` span each content process\nemits every 15 s and Connect forwards (`is_public=true`). No external exporter.\n\n**What it does not see:** a content process reports its own `/proc/self`, so CPU and memory of child\nprocesses it spawns are missing (resource-burner burns CPU in child processes), and content that emits no\nsample spans (rendered documents between runs, content without the sampler) is absent: see **Coverage**.\nNames and workload come from span attributes `content.name` / `workload`; until those arrive, names\ncome from Connect's job metrics and the workload reads `untagged`. Compare against the external\nexporter in [Connect relative resource usage](/d/connect-relative-usage).\n"
+      },
+      "id": 1,
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "row",
+      "title": "Per-app memory and CPU (content.resource.sample spans)",
+      "collapsed": false,
+      "panels": [],
+      "id": 2,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "RSS by app (span-reported)",
+      "description": "Resident memory each app reports for its own processes (content.memory.rss_bytes on content.resource.sample, summed over the app's processes = job_key). Stacked. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU cores by app (span-reported)",
+      "description": "CPU cores per app: deriv() of the cumulative content.cpu.user_seconds + system_seconds per process over $__rate_interval, summed over the app's processes. Stacked. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Share by app and by workload",
+      "collapsed": false,
+      "panels": [],
+      "id": 5,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      }
+    },
+    {
+      "type": "piechart",
+      "title": "Memory share by app",
+      "description": "Current span-reported RSS per app as a share of the selected apps. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name, Pie chart widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 0,
+        "y": 18
+      }
+    },
+    {
+      "type": "piechart",
+      "title": "CPU share by app",
+      "description": "Current span-reported CPU cores per app as a share of the selected apps. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name, Pie chart widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 6,
+        "y": 18
+      }
+    },
+    {
+      "type": "piechart",
+      "title": "Memory share by workload",
+      "description": "Span-reported RSS summed by the workload span attribute (untagged = no workload label yet). Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by workload, Pie chart widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{workload}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "production"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dev-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "analytics"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "untagged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 12,
+        "y": 18
+      }
+    },
+    {
+      "type": "piechart",
+      "title": "CPU share by workload",
+      "description": "Span-reported CPU cores summed by the workload span attribute. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by workload, Pie chart widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{workload}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "production"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dev-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "analytics"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "untagged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 18,
+        "y": 18
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Relative memory over time by app",
+      "description": "Each app's span-reported RSS as a percentage of the selected apps (100% stacked); tooltip and legend show bytes. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name, Timeseries widget, area, divided by the ungrouped sum.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Relative CPU over time by app",
+      "description": "Each app's span-reported CPU cores as a percentage of the selected apps (100% stacked). Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name, Timeseries widget, area, divided by the ungrouped sum.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{content_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Relative memory over time by workload",
+      "description": "Span-reported RSS share per workload (100% stacked). Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by workload.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{workload}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "production"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dev-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "analytics"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "untagged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Relative CPU over time by workload",
+      "description": "Span-reported CPU share per workload (100% stacked). Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by workload.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "{{workload}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "production"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dev-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "analytics"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load-test"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "untagged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      }
+    },
+    {
+      "type": "row",
+      "title": "Per-app detail",
+      "collapsed": false,
+      "panels": [],
+      "id": 14,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 45
+      }
+    },
+    {
+      "type": "table",
+      "title": "Per-app usage from content spans (native): current, average, peak, share of host",
+      "description": "Connect-native: from the content.resource.sample span each content process emits every 15 s and Connect forwards. One row per app, labelled with its current workload (span attribute; 'untagged' until set). Now = latest sample; avg and peak = reduced over the dashboard range (avg_over_time / max_over_time subquery on the per-app sum). % of host = RSS / node MemTotal and CPU cores / host CPU count. processes sampled = content processes (job_key) emitting samples. Each process reports its own /proc/self, so child processes it spawns are not included. Datadog equivalent: Table widget, rows by content.name, APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars) measures with last / avg / max, formulas against system.mem.total and system.cpu.num_cores.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "avg_over_time((sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]) * on (content_name) group_left (workload) (topk by (content_name) (1, group by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))) or on (content_name) group by (content_name, workload) (topk by (content_name) (1, max_over_time(timestamp(sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]))))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "C",
+          "expr": "max_over_time((sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]) * on (content_name) group_left (workload) (topk by (content_name) (1, group by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))) or on (content_name) group by (content_name, workload) (topk by (content_name) (1, max_over_time(timestamp(sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]))))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "D",
+          "expr": "sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "E",
+          "expr": "avg_over_time((sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]) * on (content_name) group_left (workload) (topk by (content_name) (1, group by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))) or on (content_name) group by (content_name, workload) (topk by (content_name) (1, max_over_time(timestamp(sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]))))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "F",
+          "expr": "max_over_time((sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]) * on (content_name) group_left (workload) (topk by (content_name) (1, group by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))) or on (content_name) group by (content_name, workload) (topk by (content_name) (1, max_over_time(timestamp(sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))[$__range:]))))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "G",
+          "expr": "sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")) / scalar(sum(node_memory_MemTotal_bytes{job=\"node\"}))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "H",
+          "expr": "sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")) / scalar(count(count by (cpu) (node_cpu_seconds_total{job=\"node\"})))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "I",
+          "expr": "sum by (content_name, workload) (label_replace(label_replace(label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "minWidth": 80,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU cores now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU cores avg"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU cores peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RSS now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RSS avg"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RSS peak"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% of host memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% of host CPU"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "processes sampled"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Content"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workload"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% of host memory"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% of host CPU"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "RSS now",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "content_name": 0,
+              "workload": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7,
+              "Value #G": 8,
+              "Value #H": 9,
+              "Value #I": 10
+            },
+            "renameByName": {
+              "Value #A": "CPU cores now",
+              "Value #B": "CPU cores avg",
+              "Value #C": "CPU cores peak",
+              "Value #D": "RSS now",
+              "Value #E": "RSS avg",
+              "Value #F": "RSS peak",
+              "Value #G": "% of host memory",
+              "Value #H": "% of host CPU",
+              "Value #I": "processes sampled",
+              "content_name": "Content",
+              "workload": "Workload"
+            }
+          }
+        }
+      ],
+      "id": 15,
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "RSS ranking (span-reported)",
+      "description": "Apps ranked by current span-reported RSS. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name, Top List widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sort_desc(sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))",
+          "legendFormat": "{{content_name}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 57
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "CPU ranking (span-reported)",
+      "description": "Apps ranked by current span-reported CPU cores. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name, Top List widget.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sort_desc(sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))",
+          "legendFormat": "{{content_name}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 17,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 57
+      }
+    },
+    {
+      "type": "row",
+      "title": "Connect-native jobs and requests (server OTLP + spans)",
+      "collapsed": false,
+      "panels": [],
+      "id": 18,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Job completions by status / exit code",
+      "description": "Completed jobs per app, status and exit code over $job_window (Connect's job.completion). Exit 137 = SIGKILL (OOM killer or an explicit kill); interactive content stopped normally can also exit 130/137/143 and is recorded as success. Datadog equivalent: job.completion by content.name, job.status, job.exit_code (Connect OTLP metric via the Agent OTLP receiver; content.name comes from ContentNameEnrichmentEnabled); as_count().",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (content_guid, job_status, job_exit_code) (increase(job_completion_total{job=~\"$connect_job\", content_guid!=\"\"}[$job_window]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid, job_status, job_exit_code) (increase(job_completion_total{job=~\"$connect_job\", content_guid!=\"\"}[$job_window]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} {{job_status}} exit={{job_exit_code}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^search-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^geo-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^lookup-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^nightly-batch( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^sandbox-dev( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^resource-burner( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fastapi-load-app( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 66
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Job duration p95 / p50 per app",
+      "description": "Process (job) lifetime per app from Connect's job.duration histogram over $job_window: renders, scheduled notebooks, app workers. Datadog equivalent: p95:job.duration by content.name (Connect OTLP metric via the Agent OTLP receiver; content.name comes from ContentNameEnrichmentEnabled).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(job_duration_seconds_bucket{job=~\"$connect_job\", content_guid!=\"\"}[$job_window])))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(job_duration_seconds_bucket{job=~\"$connect_job\", content_guid!=\"\"}[$job_window])))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} p95",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.5, sum by (le, content_guid) (rate(job_duration_seconds_bucket{job=~\"$connect_job\", content_guid!=\"\"}[$job_window])))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((histogram_quantile(0.5, sum by (le, content_guid) (rate(job_duration_seconds_bucket{job=~\"$connect_job\", content_guid!=\"\"}[$job_window])))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} p50",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^search-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^geo-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^lookup-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^nightly-batch( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^sandbox-dev( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^resource-burner( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fastapi-load-app( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* p50$"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 66
+      }
+    },
+    {
+      "type": "table",
+      "title": "Job outcomes in range",
+      "description": "Every app / status / exit-code combination completed in the dashboard range. Datadog equivalent: Table widget on job.completion by content.name, job.status, job.exit_code (Connect OTLP metric via the Agent OTLP receiver; content.name comes from ContentNameEnrichmentEnabled).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sort_desc(label_replace(label_replace(label_replace(label_replace((sum by (content_guid, job_status, job_exit_code) (increase(job_completion_total{job=~\"$connect_job\", content_guid!=\"\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid, job_status, job_exit_code) (increase(job_completion_total{job=~\"$connect_job\", content_guid!=\"\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\"))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "minWidth": 80,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "jobs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Content"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workload"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exit code"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "jobs",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "content_name": 0,
+              "workload": 1,
+              "job_status": 2,
+              "job_exit_code": 3,
+              "Value #A": 4
+            },
+            "renameByName": {
+              "Value #A": "jobs",
+              "content_name": "Content",
+              "workload": "Workload",
+              "job_status": "Status",
+              "job_exit_code": "Exit code"
+            }
+          }
+        }
+      ],
+      "id": 21,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 74
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Content requests/s per app (content spans)",
+      "description": "Operation spans the content emits and Connect forwards (search.request, report.load, ...; the sampler and telemetry.write side-write spans excluded), per second, from the collector's spanmetrics. Connect's own spans carry no per-request content id here, so this is the per-app request rate. Datadog equivalent: APM trace metrics trace.<span>.hits by content.name, or APM > Generate Metrics (count) on the content spans.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (content_guid, span_name) (rate(traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__rate_interval]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid, span_name) (rate(traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__rate_interval]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} {{span_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^search-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^geo-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^lookup-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^nightly-batch( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^sandbox-dev( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^resource-burner( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fastapi-load-app( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 74
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Content request latency p95 per app",
+      "description": "p95 duration of the same content operation spans (spanmetrics histogram). Datadog equivalent: p95 of APM trace metric trace.<span>.duration by content.name.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid, span_name) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__rate_interval])))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid, span_name) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__rate_interval])))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} {{span_name}}",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^search-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^geo-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^lookup-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^nightly-batch( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^sandbox-dev( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^resource-burner( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fastapi-load-app( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 74
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Connect worker start and connect p95 per app",
+      "description": "Connect's own spans per app over $job_window: worker.process.startup (cold start of a content process) and worker.connection.await (Connect waiting to reach a worker; about one per worker process, not one per request). Datadog equivalent: APM trace metrics trace.worker.process.startup.duration / trace.worker.connection.await.duration by content.guid, p95.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", span_name=\"worker.process.startup\"}[$job_window])))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", span_name=\"worker.process.startup\"}[$job_window])))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} start",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "label_replace(label_replace(label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", span_name=\"worker.connection.await\"}[$job_window])))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((histogram_quantile(0.95, sum by (le, content_guid) (rate(traces_span_metrics_duration_milliseconds_bucket{content_guid!=\"\", span_name=\"worker.connection.await\"}[$job_window])))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "{{content_name}} connect",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^search-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^geo-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^lookup-svc( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^nightly-batch( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^sandbox-dev( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^resource-burner( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^fastapi-load-app( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* connect$"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 83
+      }
+    },
+    {
+      "type": "row",
+      "title": "Coverage (native resource samples vs what Connect knows)",
+      "collapsed": false,
+      "panels": [],
+      "id": 25,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 91
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Content items in Connect",
+      "description": "Connect's content.count, all content items (ignores the filters). Datadog equivalent: content.count (OTLP gauge).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "max(content_count{job=~\"$connect_job\", content_type=\"\", access_type=\"\", runtime_language=\"\"})",
+          "legendFormat": "Content items in Connect",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "auto"
+      },
+      "id": 26,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 92
+      }
+    },
+    {
+      "type": "stat",
+      "title": "With a completed Connect job",
+      "description": "Content items with at least one job.completion series since Connect started. Datadog equivalent: count of content.name values on job.completion.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "count(count by (content_guid) (job_completion_total{job=~\"$connect_job\", content_guid!=\"\"})) or vector(0)",
+          "legendFormat": "With a completed Connect job",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "auto"
+      },
+      "id": 27,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 5,
+        "y": 92
+      }
+    },
+    {
+      "type": "stat",
+      "title": "With native resource samples in range",
+      "description": "Content items that emitted at least one content.resource.sample span in the dashboard range. Datadog equivalent: count of content.name values on the content.resource.sample span metric.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "count(count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range]))) or vector(0)",
+          "legendFormat": "With native resource samples in range",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "auto"
+      },
+      "id": 28,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 10,
+        "y": 92
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Samples labelled content_name",
+      "description": "Content items whose samples carry the content.name span attribute (set from CONTENT_NAME). Equals the tile on the left once every sampled app sets it. Datadog equivalent: same count, content.name tag present.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "count(count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"}[$__range]))) or vector(0)",
+          "legendFormat": "Samples labelled content_name",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "auto"
+      },
+      "id": 29,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 15,
+        "y": 92
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Samples labelled workload",
+      "description": "Content items whose samples carry the workload span attribute (set from WORKLOAD). Datadog equivalent: same count, workload tag present.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "count(count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", workload!=\"\"}[$__range]))) or vector(0)",
+          "legendFormat": "Samples labelled workload",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "auto"
+      },
+      "id": 30,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 92
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Host memory used vs covered by native samples",
+      "description": "Host used memory (MemTotal - MemAvailable, page cache excluded) split into the sum of every app's span-reported RSS and the rest: Connect server, OS, child processes, content without samples. Ignores the variable filters. Datadog equivalent: system.mem.total - system.mem.usable against the sum of the sample RSS metric.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "(sum(sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) or vector(0))",
+          "legendFormat": "covered by native samples (all apps)",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "(sum(node_memory_MemTotal_bytes{job=\"node\"}) - sum(node_memory_MemAvailable_bytes{job=\"node\"})) - (sum(sum by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\"}[1m]))) or vector(0))",
+          "legendFormat": "host used, not in native samples",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "covered by native samples (all apps)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host used, not in native samples"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 31,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 96
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Host CPU busy vs covered by native samples",
+      "description": "Busy host cores (node_exporter, not idle / iowait / steal) split into the sum of every app's span-reported CPU and the rest. A large rest while an app is busy means it burns CPU outside its own process (children). Ignores the variable filters. Datadog equivalent: system.cpu.user + system.cpu.system (x cores) against the sum of the sample CPU metric.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "(sum(sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) or vector(0))",
+          "legendFormat": "covered by native samples (all apps)",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "sum(rate(node_cpu_seconds_total{job=\"node\", mode!~\"idle|iowait|steal\"}[$__rate_interval])) - (sum(sum by (content_guid) (deriv(content_cpu_user_seconds{content_guid!=\"\"}[$__rate_interval])) + sum by (content_guid) (deriv(content_cpu_system_seconds{content_guid!=\"\"}[$__rate_interval]))) or vector(0))",
+          "legendFormat": "host used, not in native samples",
+          "range": true,
+          "instant": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "covered by native samples (all apps)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host used, not in native samples"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 32,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 96
+      }
+    },
+    {
+      "type": "table",
+      "title": "Coverage: which content has native resource samples",
+      "description": "One row per content item seen natively (Connect job metrics, content.resource.sample spans, or content spans). A row with Connect jobs but no native RSS samples is content Connect runs that emits no content.resource.sample span in the range: rendered documents and notebooks between runs, apps without the sampler, content with Traces disabled. Content that never ran a job is only counted in the 'Content items in Connect' tile. The content_name / workload columns show whether the span labels have arrived; until then names come from Connect's job metrics and the workload reads 'untagged'. Content with no name anywhere is listed by its GUID. Datadog equivalent: Table widget: job.completion by content.name (OTLP) next to a count of content.resource.sample spans by content.name (APM > Generate Metrics, count).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (job_completion_total{job=~\"$connect_job\", content_guid!=\"\"})) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (job_completion_total{job=~\"$connect_job\", content_guid!=\"\"})), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "B",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (count_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (count_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "C",
+          "expr": "(label_replace(label_replace(label_replace(label_replace((max by (content_guid) (max_over_time(timestamp(content_memory_rss_bytes{content_guid!=\"\"})[$__range:]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((max by (content_guid) (max_over_time(timestamp(content_memory_rss_bytes{content_guid!=\"\"})[$__range:]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")) * 1000",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "D",
+          "expr": "label_replace(label_replace(label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "E",
+          "expr": "label_replace(label_replace(label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", workload!=\"\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((count by (content_guid) (last_over_time(content_memory_rss_bytes{content_guid!=\"\", workload!=\"\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "F",
+          "expr": "label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (increase(traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (increase(traces_span_metrics_calls_total{content_guid!=\"\", service_name!=\"posit-connect\", span_name!~\"content.resource.sample|telemetry.write\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "minWidth": 80,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Connect jobs completed (since Connect start)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "native RSS samples in range"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last native sample"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sample processes with content_name"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sample processes with workload"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "content op spans in range"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Content"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workload"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "GUID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 290
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "native RSS samples in range"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "none"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "native RSS samples in range",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "content_name": 0,
+              "workload": 1,
+              "content_guid": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5,
+              "Value #D": 6,
+              "Value #E": 7,
+              "Value #F": 8
+            },
+            "renameByName": {
+              "Value #A": "Connect jobs completed (since Connect start)",
+              "Value #B": "native RSS samples in range",
+              "Value #C": "last native sample",
+              "Value #D": "sample processes with content_name",
+              "Value #E": "sample processes with workload",
+              "Value #F": "content op spans in range",
+              "content_name": "Content",
+              "workload": "Workload",
+              "content_guid": "GUID"
+            }
+          }
+        }
+      ],
+      "id": 33,
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 104
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Native samples in range per app",
+      "description": "content.resource.sample samples per app in the range (one every 15 s per process). Datadog equivalent: count of content.resource.sample spans by content.name.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prom}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prom}"
+          },
+          "refId": "A",
+          "expr": "sort_desc(sum by (content_name) (label_replace(label_replace(label_replace(label_replace((sum by (content_guid) (count_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range]))) * on (content_guid) group_left (content_name, workload) label_replace(group by (content_guid, content_name, workload) (topk by (content_guid) (1, max by (content_guid, content_name, workload) (timestamp(content_memory_rss_bytes{content_guid!=\"\", content_name!=\"\"})))) or on (content_guid) topk by (content_guid) (1, group by (content_guid, content_name) (job_completion_total{content_guid!=\"\", content_name!=\"\"})), \"workload\", \"untagged\", \"workload\", \"\") or on (content_guid) label_replace(label_replace((sum by (content_guid) (count_over_time(content_memory_rss_bytes{content_guid!=\"\"}[$__range]))), \"content_name\", \"$1\", \"content_guid\", \"(.+)\"), \"workload\", \"untagged\", \"\", \"\"), \"keep_wl\", \"1\", \"workload\", \"$workload\"), \"keep_cn\", \"1\", \"content_name\", \"$content_name\") and on (keep_wl, keep_cn) label_replace(label_replace(vector(1), \"keep_wl\", \"1\", \"\", \"\"), \"keep_cn\", \"1\", \"\", \"\"), \"keep_wl\", \"\", \"\", \"\"), \"keep_cn\", \"\", \"\", \"\")))",
+          "legendFormat": "{{content_name}}",
+          "range": false,
+          "instant": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "search-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "geo-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lookup-svc"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "nightly-batch"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sandbox-dev"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource-burner"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fastapi-load-app"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 34,
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 116
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Connect capacity and health",
+      "type": "link",
+      "url": "/d/connect-capacity",
+      "icon": "dashboard",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "tags": [],
+      "asDropdown": false,
+      "tooltip": "Absolute capacity / health view"
+    },
+    {
+      "title": "Connect relative resource usage",
+      "type": "link",
+      "url": "/d/connect-relative-usage",
+      "icon": "dashboard",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "tags": [],
+      "asDropdown": false,
+      "tooltip": "Per-app shares, native vs external exporter comparison"
+    }
+  ]
+}
