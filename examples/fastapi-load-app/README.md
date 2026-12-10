@@ -8,7 +8,18 @@ per-content metrics and for the attribution exporter:
   `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1` in the content environment (Deploy step 2)
   that is about 1 core. Without them, numpy's bundled OpenBLAS spreads the work across every
   vCPU on the host (3.9 of 4 cores on the lab).
-- `GET /` returns `{"status":"ok","held_gb":1.2}`.
+- **Native telemetry:** every 15 s a `content.resource.sample` span with its RSS and CPU
+  seconds, `is_public=true`, plus `content.name` and `workload` from `CONTENT_NAME` /
+  `WORKLOAD` in the content environment (Deploy step 2). Connect forwards it to its
+  `[OTLPEndpoint]` once Traces are on for the item. This is the technique in
+  [otel-content-export](../../otel-content-export/README.md). `labcommon.py` here is a copy of
+  [`prompt-driven-capacity-report/apps/_shared/labcommon.py`](../../prompt-driven-capacity-report/apps/_shared/labcommon.py);
+  after editing that file, run `python3 prompt-driven-capacity-report/apps/sync_shared.py`
+  from the repo root to refresh this copy. The BLAS threads run in the app process, so the
+  span's CPU seconds include them.
+- `GET /` returns `{"status":"ok","held_gb":1.2,"otel_available":true,"span_identity":{...}}`.
+  `otel_available` is false until Traces are on; `span_identity` shows the `content.name` and
+  `workload` the spans carry.
 
 In [`prompt-driven-capacity-report/`](../../prompt-driven-capacity-report/README.md) this is
 the second burner, tagged `workload: load-test`, next to the lab's own `resource-burner`
@@ -41,14 +52,17 @@ so it never appears in any process's argv.
    GUID=<content GUID printed by the deploy>
    ```
 
-2. Set the runtime, telemetry and environment settings:
+2. Set the runtime, telemetry and environment settings. `CONTENT_NAME` (the content name
+   Connect gave the item) and `WORKLOAD` (its tag value, step 3) become the `content.name`
+   and `workload` attributes on its spans:
 
    ```bash
    api -fsS -X PATCH \
      -d '{"min_processes":1,"max_processes":1,"idle_timeout":3600,"otel_enabled":true,"metrics_collection_enabled":true}' \
      "$CONNECT_SERVER/__api__/v1/content/$GUID"
-   api -fsS -X PATCH \
-     -d '[{"name":"OPENBLAS_NUM_THREADS","value":"1"},{"name":"OMP_NUM_THREADS","value":"1"}]' \
+   NAME=$(api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID" | jq -r .name)
+   api -fsS -X PATCH -d "$(jq -nc --arg n "$NAME" '[{name:"OPENBLAS_NUM_THREADS",value:"1"},
+       {name:"OMP_NUM_THREADS",value:"1"},{name:"CONTENT_NAME",value:$n},{name:"WORKLOAD",value:"load-test"}]')" \
      "$CONNECT_SERVER/__api__/v1/content/$GUID/environment"
    ```
 
@@ -111,11 +125,11 @@ so it never appears in any process's argv.
 ## Verify
 
 ```bash
-api -fsS "$CONNECT_SERVER/content/$GUID/"      # {"status":"ok","held_gb":1.2}
+api -fsS "$CONNECT_SERVER/content/$GUID/"      # "held_gb":1.2, "otel_available":true, "span_identity":{"content.name":"fastapi-load-app","workload":"load-test"}
 api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID" \
   | jq '{min_processes,max_processes,idle_timeout,otel_enabled,metrics_collection_enabled}'
 api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID/tags" | jq -r '.[].name'   # load-test
-api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID/environment"              # both *_NUM_THREADS
+api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID/environment"              # both *_NUM_THREADS, CONTENT_NAME, WORKLOAD
 api -fsS "$CONNECT_SERVER/__api__/v1/content/$GUID/jobs" \
   | jq '[.[] | select(.status==0 and (.tag|startswith("run_")))] | length'              # 1
 tail -3 ~/keepburn.log                                     # "200 50.0s" lines, about 60 s apart
@@ -130,6 +144,8 @@ In Prometheus, while the load loop runs:
 | `connect_content_rss_bytes{content_name="fastapi-load-app",workload="load-test"}` | about 1.3e9 |
 | `max_over_time(connect_content_cpu_cores{content_name="fastapi-load-app",workload="load-test"}[1m])` | about 1.0 |
 | `sum by (content_name, workload) (connect_content_cpu_cores)` | `fastapi-load-app` listed under `load-test`, next to other content |
+| `content_memory_rss_bytes{content_name="fastapi-load-app",workload="load-test"}` | about 1.3e9, from its own spans (needs the `content_name` / `workload` collector config in `prompt-driven-capacity-report/infra/obs/otelcol.yaml`) |
+| `max_over_time(deriv(content_cpu_user_seconds{content_name="fastapi-load-app"}[2m])[5m:])` | about 1.0, from its own spans |
 
 An instant `connect_content_cpu_cores` sample near 0 means it was taken during the 10 s
 pause, so use the `max_over_time` query instead. A CPU value close to the host's vCPU count

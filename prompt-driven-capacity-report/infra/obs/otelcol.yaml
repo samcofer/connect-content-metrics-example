@@ -22,9 +22,12 @@ processors:
     limit_mib: 768
     spike_limit_mib: 192
   batch: {}
-  # content.guid / job.key arrive as RESOURCE attributes on content spans
-  # (content.name does not: ContentNameEnrichmentEnabled covers metrics and
-  # logs only, so that statement is a no-op unless the content sets it).
+  # content.guid / job.key arrive as RESOURCE attributes on content spans.
+  # content.name and workload do not (ContentNameEnrichmentEnabled covers
+  # metrics and logs only, and Connect sets no tag attribute): the lab apps
+  # set both as SPAN attributes from CONTENT_NAME / WORKLOAD in the content
+  # environment (apps/_shared/labcommon.py), so those two statements only fill
+  # them in for content that sets them as resource attributes instead.
   # Copy them onto each span so the connectors below can use
   # them as metric labels (signal_to_metrics `attributes` only reads span
   # attributes, and Prometheus only promotes a few resource attributes).
@@ -35,13 +38,16 @@ processors:
         statements:
           - set(span.attributes["content.guid"], resource.attributes["content.guid"]) where resource.attributes["content.guid"] != nil and span.attributes["content.guid"] == nil
           - set(span.attributes["content.name"], resource.attributes["content.name"]) where resource.attributes["content.name"] != nil and span.attributes["content.name"] == nil
+          - set(span.attributes["workload"], resource.attributes["workload"]) where resource.attributes["workload"] != nil and span.attributes["workload"] == nil
           - set(span.attributes["job.key"], resource.attributes["job.key"]) where resource.attributes["job.key"] != nil and span.attributes["job.key"] == nil
   # Prometheus' OTLP receiver accepts cumulative only; signal_to_metrics sums
   # are delta.
   delta_to_cumulative: {}
 
 connectors:
-  # Request rate / latency per span name and content item.
+  # Request rate / latency per span name and content item. A dimension whose
+  # attribute a span lacks is left off that series (Connect's own server spans
+  # carry neither content.name nor workload).
   # -> traces_span_metrics_calls_total, traces_span_metrics_duration_milliseconds_*
   span_metrics:
     histogram:
@@ -51,13 +57,15 @@ connectors:
     dimensions:
       - name: content.guid
       - name: content.name
+      - name: workload
       - name: cache.hit
     exemplars:
       enabled: true
     metrics_flush_interval: 15s
 
-  # Numeric span attributes -> metrics, labeled by content.guid (+ job.key =
-  # one content process) and the promoted resource attributes.
+  # Numeric span attributes -> metrics, labeled by content.guid, content.name,
+  # workload (+ job.key = one content process) and the promoted resource
+  # attributes.
   signal_to_metrics:
     error_mode: ignore
     spans:
@@ -73,6 +81,8 @@ connectors:
         attributes: &content
           - key: content.guid
           - key: content.name
+            optional: true
+          - key: workload
             optional: true
           - key: job.key
             optional: true
@@ -114,6 +124,8 @@ connectors:
           - key: content.guid
           - key: content.name
             optional: true
+          - key: workload
+            optional: true
           - key: cache.hit
         sum:
           value: "1"
@@ -127,6 +139,8 @@ connectors:
         attributes:
           - key: content.guid
           - key: content.name
+            optional: true
+          - key: workload
             optional: true
         histogram:
           buckets: [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]

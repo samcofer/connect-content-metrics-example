@@ -305,6 +305,7 @@ the helper from step 0.
 | 6a Keep-burn loop | TEARDOWN step 0a | TEARDOWN step 0a check | `fastapi-load-app` README Deploy step 6 | Tested (stop twice, then start) |
 | 6a `fastapi-load-app` | TEARDOWN steps 0a and 0b | TEARDOWN step 0b check | `fastapi-load-app` README Deploy steps 1-6 (new GUID) | Tested (delete, second delete a no-op, redeploy) |
 | 6a `resource-burner` | TEARDOWN step 0c | TEARDOWN step 0c check | `deploy.py --only resource-burner` (new GUID) | Tested (delete, redeploy) |
+| 6b Native OTel cutover | `bash ~/capacity-report/infra/50-native-otel.sh --rollback [--steps c,b,a] [--only <app>]` (see [Undo the native OTel cutover](#undo-the-native-otel-cutover-integration-6b)) | `--rollback` reports each item back on its pre-cutover bundle; `native_coverage.py` shows `content_name`/`workload label missing` again | `bash ~/capacity-report/infra/50-native-otel.sh` (same GUIDs) | Collector apply, re-apply and rollback, and the auto-restore of a config that fails at runtime: tested on a throwaway collector. App cutover, re-run and rollback: tested on a throwaway app. The cutover ran on the lab; the rollback was not run on the lab items |
 | 7 Load run | TEARDOWN step 1 | TEARDOWN step 1 check | INTEGRATION step 7 | Documented |
 | 7 Annotations | `push_phase_annotations.py --grafana http://127.0.0.1:3000 --delete` | no `load-phase` annotations on the dashboard | `push_phase_annotations.py ... --replace` | Documented |
 | 8 Bundle | `rm -rf ~/capacity-report/bundle/out` | `test ! -e ~/capacity-report/bundle/out` | INTEGRATION step 8 | Documented |
@@ -317,3 +318,26 @@ process behind.
 
 After an app redeploy, the span history still carries the old GUIDs for the Prometheus retention
 (7 days). See the known limits in INTEGRATION.md.
+
+### Undo the native OTel cutover (INTEGRATION 6b)
+
+The rollback reads `~/native-otel-state`, which the cutover's first run wrote. It re-deploys
+each item's pre-cutover bundle to the same GUID, removes `CONTENT_NAME` and `WORKLOAD` from
+items that did not have them before, and writes the pre-cutover `otelcol.yaml` back in place.
+It recreates the collector last. It uses the cutover's guards: one item at a time,
+`MemAvailable` at least 2560 MiB, and no `nightly-batch` render running.
+
+```bash
+bash ~/capacity-report/infra/50-native-otel.sh --rollback --dry-run    # what it would undo
+bash ~/capacity-report/infra/50-native-otel.sh --rollback              # steps c, b, a
+```
+
+Check:
+
+```bash
+python3 ~/capacity-report/infra/native_coverage.py | tail -15    # content_name / workload label missing on the apps again
+cmp /opt/capacity-lab/obs/otelcol.yaml ~/native-otel-state/otelcol.yaml.pre-native && echo "collector config restored"
+```
+
+The full teardown (steps 0-8) needs no rollback first. After it, or when you no longer want the
+rollback, run `rm -rf ~/native-otel-state`.

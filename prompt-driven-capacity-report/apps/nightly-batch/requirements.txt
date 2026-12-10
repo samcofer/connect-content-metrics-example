@@ -1,1 +1,5 @@
 ipykernel>=6
+# Connect sets OTEL_* for renders but injects no SDK (only apps get it); labcommon sets this
+# one up from Connect's endpoint and resource attributes.
+opentelemetry-sdk>=1.30
+opentelemetry-exporter-otlp-proto-http>=1.30

@@ -12,12 +12,14 @@ It is not one of the five default apps. `deploy.py` only touches it when you nam
 |---|---|
 | Tag | `workload: analytics` (the child tag is created under `workload` if it doesn't exist) |
 | Runtime | `min_processes=1`, `max_processes=1`, `idle_timeout=3600`, `max_conns_per_process=10` |
-| Telemetry | `otel_enabled=true`, `metrics_collection_enabled=true`; `content.resource.sample` spans every `RESOURCE_SAMPLE_SECONDS` (default 15), `is_public=true` |
+| Telemetry | `otel_enabled=true`, `metrics_collection_enabled=true`; `content.resource.sample` spans every `RESOURCE_SAMPLE_SECONDS` (default 15), `is_public=true`, with `content.name` and `workload` from `CONTENT_NAME` / `WORKLOAD` (set by `deploy.py`) |
 
 CPU workers are `python -I -c` children of the app process. They busy-loop for
 `duty x 100 ms` and sleep for the rest of each period, so `BURN_CORES=1.5` runs two
 workers at 75%. A worker exits within 100 ms of its parent going away. The exporter walks
-the process tree, so the workers count toward this content item.
+the process tree, and so does labcommon's `content.resource.sample` (its CPU, RSS and
+`content.process.count` cover the app process plus its workers), so the workers count
+toward this content item in both.
 
 ## Endpoints
 
@@ -58,10 +60,15 @@ api "$CONNECT_SERVER/content/<content-guid>/stats"
 In Prometheus:
 
 ```promql
-connect_content_rss_bytes{content_name="resource-burner", workload="analytics"}   # ~1.6-1.7e9
-connect_content_cpu_cores{content_name="resource-burner", workload="analytics"}   # ~1.0
-max(content_memory_rss_bytes{content_guid="<content-guid>"})                       # from the spans
+connect_content_rss_bytes{content_name="resource-burner", workload="analytics"}   # ~1.6-1.7e9 (exporter)
+connect_content_cpu_cores{content_name="resource-burner", workload="analytics"}   # ~1.0 (exporter)
+max(content_memory_rss_bytes{content_name="resource-burner", workload="analytics"})   # ~1.6-1.7e9 (spans)
+sum(deriv(content_cpu_user_seconds{content_name="resource-burner"}[2m])
+  + deriv(content_cpu_system_seconds{content_name="resource-burner"}[2m]))            # ~1.0 (spans)
 ```
+
+The span series get the `content_name` and `workload` labels from the collector config in
+`infra/obs/otelcol.yaml`.
 
 The exporter caches tags for `CONTENT_CACHE_SECONDS` (30 s in the lab, 300 s by default) and
 spans arrive on the sample interval, so in the lab give it about a minute after a deploy.
