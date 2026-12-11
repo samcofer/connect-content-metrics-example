@@ -339,8 +339,8 @@ def native_usage_table(h: int = 11) -> dict:
         "forwards. One row per app, labelled with its current workload (span attribute; 'untagged' until set). "
         "Now = latest sample; avg and peak = reduced over the dashboard range (avg_over_time / max_over_time "
         "subquery on the per-app sum). % of host = RSS / node MemTotal and CPU cores / host CPU count. processes "
-        "sampled = content processes (job_key) emitting samples. Each process reports its own /proc/self, so "
-        "child processes it spawns are not included."
+        "sampled = content processes (job_key) emitting samples. Each sample totals the process subtree, so "
+        "child processes count toward their app."
         + dd(f"Table widget, rows by content.name, {DD_SAMPLE} measures with last / avg / max, formulas against "
              "system.mem.total and system.cpu.num_cores."),
         [(NAME, "Content", 170), (WL, "Workload", 110)], "RSS now", h=h, extra_overrides=gauge)
@@ -383,11 +383,12 @@ def compare_table() -> dict:
     ]
     return merged_table(
         "Native vs exporter per app, now", cols,
-        "Current per-app values from both sources, joined on content_name. Native = the app process's own "
-        "/proc/self as reported on content.resource.sample spans; exporter = Connect's PID -> content mapping plus "
-        "the whole /proc process subtree. Ratios far below 100% mean work in child processes (resource-burner burns "
-        "CPU in children) or processes the app does not sample; a row with only exporter values is content that "
-        "emits no sample spans; a row with only native values is content the exporter does not see."
+        "Current per-app values from both sources, joined on content_name. Native = the app's process subtree "
+        "as reported on content.resource.sample spans; exporter = Connect's PID -> content mapping plus the same "
+        "/proc process subtree. Both count child processes (resource-burner burns its CPU in children), so ratios "
+        "far below 100% mean processes the app does not sample, such as a descendant reparented out of the "
+        "subtree; a row with only exporter values is content that emits no sample spans; a row with only native "
+        "values is content the exporter does not see."
         + dd(f"two Query Value / Table columns: the {nq.SPANS['sample']} span metric and the OpenMetrics "
              f"{DD_NS}rss_bytes / cpu_cores, with a ratio formula."),
         [(NAME, "Content", 200)], "RSS exporter", h=10)
@@ -403,7 +404,8 @@ def panels_spec() -> list:
     return [
         row("Share now (native: content spans via Connect)"),
         pie("Memory share by app", nq.by("rss", NAME), n_legend,
-            "Connect-native: span-reported RSS per app (content.resource.sample, the app process's own /proc/self), "
+            "Connect-native: span-reported RSS per app (content.resource.sample, totalled over the app's process "
+            "subtree), "
             "current value, as a share of the selected apps." + dd(DD_NATIVE_RSS + ", Pie chart widget."),
             "bytes", APP_COLOURS, w=12),
         pie("CPU share by app", nq.by("cpu", NAME), n_legend,
@@ -441,8 +443,8 @@ def panels_spec() -> list:
              "Sum of every content process's span-reported RSS (ignores the variable filter)."
              + dd(DD_NATIVE_RSS.replace(" grouped by content.name", "") + ", Query Value widget, sum."), "bytes"),
         stat("Host used, not in native samples", f"{nq.host_mem_used()} - {native_total}",
-             "Host used memory (MemTotal - MemAvailable) minus all span-reported RSS: Connect server, OS, child "
-             "processes, content that emits no sample spans."
+             "Host used memory (MemTotal - MemAvailable) minus all span-reported RSS: Connect server, OS, other "
+             "host services, content that emits no sample spans."
              + dd("system.mem.total - system.mem.usable minus the sum of the sample RSS metric."), "bytes"),
         stat("MemAvailable", host("mem_available"),
              "Kernel estimate of memory available without swapping (node_exporter)."
@@ -452,13 +454,13 @@ def panels_spec() -> list:
              + dd("Query Value widget, 100 - avg:system.cpu.idle."), "percentunit"),
         row("Native vs external exporter (comparison)"),
         compare_timeseries("RSS per app: native (solid) vs exporter (dashed)", nq.by("rss", NAME), by("rss", NAME),
-                           "Span-reported RSS (the app process's own /proc/self, Connect-native) against the external "
-                           "exporter's measured /proc subtree RSS for the same app. The gap is memory in child "
-                           "processes or in processes the app does not sample."
+                           "Span-reported RSS (the app's process subtree, Connect-native) against the external "
+                           "exporter's measured /proc subtree RSS for the same app. Both walk the same subtree, so a "
+                           "gap means processes the app does not sample."
                            + dd(f"{DD_NATIVE_RSS}, overlaid with the OpenMetrics {DD_NS}rss_bytes."), "bytes"),
         compare_timeseries("CPU per app: native (solid) vs exporter (dashed)", nq.by("cpu", NAME), by("cpu", NAME),
-                           "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner shows "
-                           "the case native cannot see: its CPU is burned in child processes."
+                           "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner burns "
+                           "its CPU in child processes, and both sources count them."
                            + dd(f"{DD_NATIVE_CPU}, overlaid with the OpenMetrics {DD_NS}cpu_cores."), "short"),
         compare_table(),
         row("External exporter (comparison)"),
