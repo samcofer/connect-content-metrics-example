@@ -290,17 +290,18 @@ def row_attribution() -> list:
         timeseries("RSS by content (native, span-reported) + rest of host used",
                    refs((native("rss", n), "{{" + n + "}}"),
                         (f"{nq.host_mem_used()} - {nq.total('rss')}", rest)),
-                   "Connect-native: RSS each content process reports for itself on its content.resource.sample "
-                   "span (every 15 s; Connect forwards the span, the collector turns it into a metric), summed per "
-                   "content item, stacked with the rest of host used memory (MemTotal - MemAvailable): Connect "
-                   "server, OS, child processes, content without samples. "
+                   "Connect-native: RSS each content process reports for its process subtree on its "
+                   "content.resource.sample span (every 15 s; Connect forwards the span, the collector turns it "
+                   "into a metric), summed per content item, stacked with the rest of host used memory (MemTotal - "
+                   "MemAvailable): Connect server, OS, other host services, content without samples. "
                    + dd(DD_NATIVE_RSS + "; rest = system.mem.total - system.mem.usable minus the sum."),
                    unit="bytes", stack=True, w=12, h=8,
                    overrides=apps + colour_overrides({rest: WORKLOAD_COLOURS["untagged"]}), colour=OTHER),
         timeseries("CPU cores by content (native, span-reported)",
                    refs((native("cpu", n), "{{" + n + "}}")),
                    "CPU cores per content item: deriv() of the cumulative CPU seconds each process reports, summed "
-                   "over its processes. A process's own CPU only: work in child processes is not included. "
+                   "over its processes. Each sample totals the process subtree, so work in child processes is "
+                   "included. "
                    + dd(DD_NATIVE_CPU + "."),
                    unit="short", stack=True, w=12, h=8, overrides=apps, colour=OTHER),
         timeseries("RSS by workload (production vs dev-test)",
@@ -343,13 +344,13 @@ def row_exporter() -> list:
     return [
         compare_timeseries("RSS per app: native (solid) vs external exporter (dashed)",
                            native("rss", n), f'sum by ({n}) ({rss}{{{CNAME}}})',
-                           "Span-reported RSS (the app process's own /proc/self) against the exporter's /proc subtree "
-                           "RSS for the same app. The gap is memory in child processes or unsampled processes. "
+                           "Span-reported RSS (the app's process subtree) against the exporter's /proc subtree "
+                           "RSS for the same app. Both walk the same subtree, so a gap means unsampled processes. "
                            + dd(DD_NATIVE_RSS + ", overlaid with the OpenMetrics check on :9464."), "bytes"),
         compare_timeseries("CPU per app: native (solid) vs external exporter (dashed)",
                            native("cpu", n), f'sum by ({n}) ({cpu}{{{CNAME}}})',
                            "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner burns "
-                           "CPU in child processes, which only the exporter sees. "
+                           "CPU in child processes, and both sources count them. "
                            + dd(DD_NATIVE_CPU + ", overlaid with the OpenMetrics check on :9464."), "short"),
         timeseries("External exporter: RSS by content (measured) + unattributed",
                    refs((f'sum by ({n}) ({rss}{{{CNAME}}})', "{{" + n + "}}"),

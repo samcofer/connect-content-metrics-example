@@ -180,7 +180,7 @@
       "title": "What 'native' means here",
       "options": {
         "mode": "markdown",
-        "content": "\n**Native only.** Every panel reads Posit Connect's own OpenTelemetry: Connect server metrics over OTLP\n(`job.completion`, `job.duration`, `content.count`, carrying `content.name`) and metrics the collector\nderives from spans: Connect's server spans, and the `content.resource.sample` span each content process\nemits every 15 s and Connect forwards (`is_public=true`). No external exporter.\n\n**What it does not see:** a content process reports its own `/proc/self`, so CPU and memory of child\nprocesses it spawns are missing (resource-burner burns CPU in child processes), and content that emits no\nsample spans (rendered documents between runs, content without the sampler) is absent: see **Coverage**.\nNames and workload come from span attributes `content.name` / `workload`; until those arrive, names\ncome from Connect's job metrics and the workload reads `untagged`. Compare against the external\nexporter in [Connect relative resource usage](/d/connect-relative-usage).\n"
+        "content": "\n**Native only.** Every panel reads Posit Connect's own OpenTelemetry: Connect server metrics over OTLP\n(`job.completion`, `job.duration`, `content.count`, carrying `content.name`) and metrics the collector\nderives from spans: Connect's server spans, and the `content.resource.sample` span each content process\nemits every 15 s and Connect forwards (`is_public=true`). No external exporter.\n\nEach sample totals the content's process subtree (the process running the sampler and its live\ndescendants), so CPU and memory in child processes count toward their app (resource-burner burns its CPU in\nchild processes). **What it does not see:** content that emits no sample spans (rendered documents between\nruns, content without the sampler), and a descendant reparented out of the subtree: see **Coverage**.\nNames and workload come from span attributes `content.name` / `workload`; until those arrive, names\ncome from Connect's job metrics and the workload reads `untagged`. Compare against the external\nexporter in [Connect relative resource usage](/d/connect-relative-usage).\n"
       },
       "id": 1,
       "gridPos": {
@@ -206,7 +206,7 @@
     {
       "type": "timeseries",
       "title": "RSS by app (span-reported)",
-      "description": "Resident memory each app reports for its own processes (content.memory.rss_bytes on content.resource.sample, summed over the app's processes = job_key). Stacked. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name.",
+      "description": "Resident memory each app reports for its own process subtree (content.memory.rss_bytes on content.resource.sample, summed over the app's processes = job_key). Stacked. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -1856,7 +1856,7 @@
     {
       "type": "table",
       "title": "Per-app usage from content spans (native): current, average, peak, share of host",
-      "description": "Connect-native: from the content.resource.sample span each content process emits every 15 s and Connect forwards. One row per app, labelled with its current workload (span attribute; 'untagged' until set). Now = latest sample; avg and peak = reduced over the dashboard range (avg_over_time / max_over_time subquery on the per-app sum). % of host = RSS / node MemTotal and CPU cores / host CPU count. processes sampled = content processes (job_key) emitting samples. Each process reports its own /proc/self, so child processes it spawns are not included. Datadog equivalent: Table widget, rows by content.name, APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars) measures with last / avg / max, formulas against system.mem.total and system.cpu.num_cores.",
+      "description": "Connect-native: from the content.resource.sample span each content process emits every 15 s and Connect forwards. One row per app, labelled with its current workload (span attribute; 'untagged' until set). Now = latest sample; avg and peak = reduced over the dashboard range (avg_over_time / max_over_time subquery on the per-app sum). % of host = RSS / node MemTotal and CPU cores / host CPU count. processes sampled = content processes (job_key) emitting samples. Each sample totals the process subtree, so child processes count toward their app. Datadog equivalent: Table widget, rows by content.name, APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars) measures with last / avg / max, formulas against system.mem.total and system.cpu.num_cores.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -4058,7 +4058,7 @@
     {
       "type": "timeseries",
       "title": "Host memory used vs covered by native samples",
-      "description": "Host used memory (MemTotal - MemAvailable, page cache excluded) split into the sum of every app's span-reported RSS and the rest: Connect server, OS, child processes, content without samples. Ignores the variable filters. Datadog equivalent: system.mem.total - system.mem.usable against the sum of the sample RSS metric.",
+      "description": "Host used memory (MemTotal - MemAvailable, page cache excluded) split into the sum of every app's span-reported RSS and the rest: Connect server, OS, other host services, content without samples. Ignores the variable filters. Datadog equivalent: system.mem.total - system.mem.usable against the sum of the sample RSS metric.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"

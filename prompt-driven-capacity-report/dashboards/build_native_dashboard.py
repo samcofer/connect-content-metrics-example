@@ -121,9 +121,10 @@ INTRO_MD = f"""
 derives from spans: Connect's server spans, and the `{SPANS['sample']}` span each content process
 emits every 15 s and Connect forwards (`is_public=true`). No external exporter.
 
-**What it does not see:** a content process reports its own `/proc/self`, so CPU and memory of child
-processes it spawns are missing (resource-burner burns CPU in child processes), and content that emits no
-sample spans (rendered documents between runs, content without the sampler) is absent: see **Coverage**.
+Each sample totals the content's process subtree (the process running the sampler and its live
+descendants), so CPU and memory in child processes count toward their app (resource-burner burns its CPU in
+child processes). **What it does not see:** content that emits no sample spans (rendered documents between
+runs, content without the sampler), and a descendant reparented out of the subtree: see **Coverage**.
 Names and workload come from span attributes `content.name` / `workload`; until those arrive, names
 come from Connect's job metrics and the workload reads `untagged`. Compare against the external
 exporter in [Connect relative resource usage](/d/{RELATIVE_UID}).
@@ -161,7 +162,7 @@ def panels_spec() -> list:
 
         row("Per-app memory and CPU (content.resource.sample spans)"),
         timeseries("RSS by app (span-reported)", refs((nq.by("rss", N), n_leg)),
-                   "Resident memory each app reports for its own processes (content.memory.rss_bytes on "
+                   "Resident memory each app reports for its own process subtree (content.memory.rss_bytes on "
                    f"{SPANS['sample']}, summed over the app's processes = job_key). Stacked." + dd(DD_RSS + "."),
                    "bytes"),
         timeseries("CPU cores by app (span-reported)", refs((nq.by("cpu", N), n_leg)),
@@ -271,8 +272,8 @@ def panels_spec() -> list:
         timeseries("Host memory used vs covered by native samples",
                    refs((native_rss_total, covered), (f"{nq.host_mem_used()} - {native_rss_total}", rest)),
                    "Host used memory (MemTotal - MemAvailable, page cache excluded) split into the sum of every "
-                   "app's span-reported RSS and the rest: Connect server, OS, child processes, content without "
-                   "samples. Ignores the variable filters."
+                   "app's span-reported RSS and the rest: Connect server, OS, other host services, content "
+                   "without samples. Ignores the variable filters."
                    + dd("system.mem.total - system.mem.usable against the sum of the sample RSS metric."),
                    "bytes", colours=split_colours, w=12, h=8),
         timeseries("Host CPU busy vs covered by native samples",

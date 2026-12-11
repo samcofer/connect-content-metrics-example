@@ -878,7 +878,7 @@
     {
       "type": "timeseries",
       "title": "RSS by content (native, span-reported) + rest of host used",
-      "description": "Connect-native: RSS each content process reports for itself on its content.resource.sample span (every 15 s; Connect forwards the span, the collector turns it into a metric), summed per content item, stacked with the rest of host used memory (MemTotal - MemAvailable): Connect server, OS, child processes, content without samples. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name; rest = system.mem.total - system.mem.usable minus the sum.",
+      "description": "Connect-native: RSS each content process reports for its process subtree on its content.resource.sample span (every 15 s; Connect forwards the span, the collector turns it into a metric), summed per content item, stacked with the rest of host used memory (MemTotal - MemAvailable): Connect server, OS, other host services, content without samples. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name; rest = system.mem.total - system.mem.usable minus the sum.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -1076,7 +1076,7 @@
     {
       "type": "timeseries",
       "title": "CPU cores by content (native, span-reported)",
-      "description": "CPU cores per content item: deriv() of the cumulative CPU seconds each process reports, summed over its processes. A process's own CPU only: work in child processes is not included. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name.",
+      "description": "CPU cores per content item: deriv() of the cumulative CPU seconds each process reports, summed over its processes. Each sample totals the process subtree, so work in child processes is included. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -3451,7 +3451,7 @@
     {
       "type": "timeseries",
       "title": "RSS per app: native (solid) vs external exporter (dashed)",
-      "description": "Span-reported RSS (the app process's own /proc/self) against the exporter's /proc subtree RSS for the same app. The gap is memory in child processes or unsampled processes. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name, overlaid with the OpenMetrics check on :9464.",
+      "description": "Span-reported RSS (the app's process subtree) against the exporter's /proc subtree RSS for the same app. Both walk the same subtree, so a gap means unsampled processes. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measure @content.memory.rss_bytes (max) grouped by content.name, overlaid with the OpenMetrics check on :9464.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"
@@ -3660,7 +3660,7 @@
     {
       "type": "timeseries",
       "title": "CPU per app: native (solid) vs external exporter (dashed)",
-      "description": "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner burns CPU in child processes, which only the exporter sees. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name, overlaid with the OpenMetrics check on :9464.",
+      "description": "Span-reported CPU cores against the exporter's subtree CPU cores. resource-burner burns CPU in child processes, and both sources count them. Datadog equivalent: APM > Generate Metrics on span content.resource.sample (span tags content.name, workload, job.key from the content env vars), measures @content.cpu.user_seconds and @content.cpu.system_seconds (max by job.key), derivative() per job.key, then sum by content.name, overlaid with the OpenMetrics check on :9464.",
       "datasource": {
         "type": "prometheus",
         "uid": "${prom}"

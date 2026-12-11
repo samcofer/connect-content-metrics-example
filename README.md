@@ -28,6 +28,7 @@ So for scheduled reports / renders, `cpu_fraction` and `memory_bytes` undercount
 
 | Path | What it is |
 | --- | --- |
+| `PER-CONTENT-OPTIONS.md` | **Start here.** The two paths to per-content CPU and memory in an APM today (an OS-level process monitor vs application-side OpenTelemetry), with their maintenance and granularity trade-offs, the lab evidence and screenshots. |
 | `metrics-client/get_connect_metrics.py` | Pulls the built-in per-content job metrics via the REST API into a tidy pandas DataFrame + CSV/Parquet, with per-job peak/mean summaries. Good for interactive content. |
 | `content-monitor/` | **The investigation result.** An interactive Shiny-for-Python app you deploy to Connect that measures the *true* real-time CPU/memory of **all** running content — including renders — by joining OS-level `/proc` subtree accounting with Connect's `GET /__api__/metrics/procs` PID→content mapping. Reports it live and records it to CSV. |
 | `reprex-static-render/` | A self-contained ~5-minute Jupyter render that measures its own CPU/memory and contrasts it with what Connect records for the same job — conclusively showing the rendered-content undercount (self 3.99 cores / 1546 MB vs Connect 0 / 27 MB). Includes the upstream-issue search result. |
@@ -56,4 +57,6 @@ See `content-monitor/README.md` for deployment and configuration.
 ## Status
 
 All components were built and validated end-to-end on a live Posit Connect 2026.10.0 server
-(Ubuntu 24.04). This repository is an example/reference, not a supported Posit product.
+(Ubuntu 24.04). `prompt-driven-capacity-report/` and `PER-CONTENT-OPTIONS.md` were run on Connect
+2026.11.1; that lab host was torn down on 2026-12-11 and `INTEGRATION.md` rebuilds it.
+This repository is an example/reference, not a supported Posit product.
